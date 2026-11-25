@@ -195,18 +195,28 @@ public class StaffService : IStaffService
     {
         var user = await _ctx.AppUsers
             .Include(u => u.Contracts)
+            .Include(u => u.UserRoles).ThenInclude(ur => ur.Role)
             .FirstOrDefaultAsync(u => u.Id == id, ct)
             ?? throw new KeyNotFoundException($"User {id} not found");
 
-        // ⭐ اگر قرارداد فعال یا غیرفسخ‌شده دارد، حذف نشود
-        var hasContracts = user.Contracts.Any(c => c.Status != "terminated");
-        if (hasContracts)
+        // ۱) اگر قرارداد دارد (هر قراردادی، هر وضعیتی) → حذف نشود
+        if (user.Contracts.Any())
             throw new InvalidOperationException(
-                "این کاربر دارای قرارداد است و قابل حذف نیست. ابتدا قراردادها را فسخ کنید یا کاربر را غیرفعال کنید.");
+                "این کاربر دارای قرارداد است و قابل حذف نیست. ابتدا قراردادها را حذف کنید یا کاربر را غیرفعال کنید.");
+
+        // ۲) اگر نقش ادمین یا سوپرادمین دارد → حذف نشود
+        var roleNames = user.UserRoles
+            .Select(ur => ur.Role?.NormalizedName)
+            .Where(n => n != null)
+            .Select(n => n!.ToUpperInvariant())
+            .ToList();
+
+        if (roleNames.Contains("ADMIN") || roleNames.Contains("SUPERADMIN"))
+            throw new InvalidOperationException(
+                "کاربر ادمین قابل حذف نیست. ابتدا نقش ادمین را از او بگیرید یا او را غیرفعال کنید.");
 
         await _userManager.DeleteAsync(user);
     }
-
     public async Task<int> BulkDeleteAsync(IEnumerable<string> ids, CancellationToken ct = default)
     {
         var count = 0;
@@ -278,8 +288,16 @@ public class StaffService : IStaffService
 
         var result = await _userManager.CreateAsync(user, effectivePassword);
         if (!result.Succeeded)
-            throw new InvalidOperationException(
-                "Create user failed: " + string.Join(" | ", result.Errors.Select(e => e.Description)));
+        {
+            var errors = result.Errors.Any()
+                ? string.Join(" | ", result.Errors.Select(e => $"{e.Code}: {e.Description}"))
+                : "No errors reported (database constraint?)";
+
+            //_logger.LogError("CreateUser FAILED for '{UserName}' phone='{Phone}': {Errors}",
+            //    userName, phone, errors);
+
+            throw new InvalidOperationException($"Create user failed for '{userName}': {errors}");
+        }
 
         return (user, effectivePassword);
     }
@@ -289,38 +307,39 @@ public class StaffService : IStaffService
     /// Password: prefix + ۴ رقم آخر موبایل (مثلاً d6789)
     /// </summary>
     private async Task<(string Username, string Password)> GenerateUsernameAndPasswordAsync(
-        string phone, string roleKey, CancellationToken ct)
+     string phone, string roleKey, CancellationToken ct)
     {
-        var prefix = roleKey switch
+        // prefix بر اساس نقش
+        var (usernamePrefix, passwordPrefix) = roleKey switch
         {
-            "doctor" => "d",
-            "admin" => "a",
-            _ => "e"
+            "doctor" => ("doc", "d"),
+            "admin" => ("admin", "a"),
+            _ => ("emp", "e")     // employee
         };
 
         // پیدا کردن بزرگ‌ترین شماره موجود با این prefix
         var existing = await _ctx.AppUsers
-            .Where(u => u.UserName != null && u.UserName.StartsWith(prefix))
+            .Where(u => u.UserName != null && u.UserName.StartsWith(usernamePrefix))
             .Select(u => u.UserName!)
             .ToListAsync(ct);
 
         int max = 0;
         foreach (var name in existing)
         {
-            var suffix = name.Substring(prefix.Length);
+            var suffix = name.Substring(usernamePrefix.Length);
             if (int.TryParse(suffix, out var n) && n > max)
                 max = n;
         }
 
-        var username = $"{prefix}{max + 1}";
+        var username = $"{usernamePrefix}{max + 1}";
 
-        // ۴ رقم آخر موبایل
+        // پسورد = حرف + ۴ رقم آخر موبایل
         var digits = new string(phone.Where(char.IsDigit).ToArray());
         if (digits.Length < 4)
             throw new InvalidOperationException("شماره موبایل حداقل باید ۴ رقم داشته باشد");
 
         var last4 = digits.Substring(digits.Length - 4);
-        var password = $"{prefix}{last4}";
+        var password = $"{passwordPrefix}{last4}";
 
         return (username, password);
     }
