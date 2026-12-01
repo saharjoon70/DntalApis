@@ -1,0 +1,32 @@
+﻿using System.ComponentModel.DataAnnotations;
+
+namespace DentalManager.Application.DTOs.Patients;
+
+public class PatientUpdateDto
+{
+    [MaxLength(100)] public string? FirstName { get; set; }
+    [MaxLength(100)] public string? LastName { get; set; }
+    [MaxLength(20)] public string? Phone { get; set; }
+    public string? Gender { get; set; }
+
+    [MaxLength(10)] public string? NationalCode { get; set; }
+    public List<string>? MedicalConditions { get; set; }
+    [MaxLength(2000)] public string? MedicalNote { get; set; }
+
+    public bool? HasInsurance { get; set; }
+     public int? InsuranceContractId { get; set; }
+    [MaxLength(50)] public string? InsuranceNumber { get; set; }
+    public bool? IsActiveInsurance { get; set; }
+    public DateOnly? InsuranceFromDate { get; set; }
+    public DateOnly? InsuranceToDate { get; set; }
+    public decimal? InsuranceCoverageLimit { get; set; }
+    public decimal? InsuranceRemainingLimit { get; set; }
+    public decimal? InsuranceFranchisePercent { get; set; }
+
+    public DateTime? BirthDate { get; set; }
+    [MaxLength(10)] public string? BloodType { get; set; }
+    [MaxLength(200)] public string? Job { get; set; }
+    [MaxLength(500)] public string? Address { get; set; }
+    [MaxLength(50)] public string? ReferralSource { get; set; }
+    [MaxLength(2000)] public string? Notes { get; set; }
+}

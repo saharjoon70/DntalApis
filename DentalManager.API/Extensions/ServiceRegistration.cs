@@ -15,6 +15,8 @@ public static class ServiceRegistration
         services.AddScoped<IStaffService, StaffService>();
         services.AddScoped<IContractService, ContractService>();
         services.AddSingleton<ISmsService, SmsService>();
+        services.AddScoped<IPatientService, PatientService>();
+        services.AddScoped<IDoctorService, DoctorService>();
         // ========== Repository ها ==========
 
 

@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace DentalManager.Infrastructure.Migrations
 {
     /// <inheritdoc />
-    public partial class mig0001 : Migration
+    public partial class mig1 : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -16,8 +16,7 @@ namespace DentalManager.Infrastructure.Migrations
                 columns: table => new
                 {
                     Id = table.Column<string>(type: "nvarchar(450)", nullable: false),
-                    Discriminator = table.Column<string>(type: "nvarchar(21)", maxLength: 21, nullable: false),
-                    FaName = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    FaName = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: true),
                     Name = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: true),
                     NormalizedName = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: true),
                     ConcurrencyStamp = table.Column<string>(type: "nvarchar(max)", nullable: true)
@@ -25,6 +24,103 @@ namespace DentalManager.Infrastructure.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_AspNetRoles", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "AspNetUsers",
+                columns: table => new
+                {
+                    Id = table.Column<string>(type: "nvarchar(450)", nullable: false),
+                    LatestActivity = table.Column<DateTime>(type: "datetime2", nullable: true),
+                    PasswordChangeDate = table.Column<DateTime>(type: "datetime2", nullable: true),
+                    IsActive = table.Column<bool>(type: "bit", nullable: true),
+                    EmpIdCode = table.Column<long>(type: "bigint", nullable: true),
+                    FirstName = table.Column<string>(type: "nvarchar(450)", maxLength: 450, nullable: true),
+                    LastName = table.Column<string>(type: "nvarchar(450)", maxLength: 450, nullable: true),
+                    CodeMelli = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    Gender = table.Column<bool>(type: "bit", nullable: false),
+                    Photo = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    PhotoUploadDate = table.Column<DateTime>(type: "datetime2", nullable: true),
+                    VerifiedPhone = table.Column<bool>(type: "bit", nullable: false),
+                    RegisterDate = table.Column<DateTime>(type: "datetime2", nullable: false),
+                    Address = table.Column<string>(type: "nvarchar(450)", maxLength: 450, nullable: true),
+                    AddressHome = table.Column<string>(type: "nvarchar(450)", maxLength: 450, nullable: true),
+                    BirthDate = table.Column<DateTime>(type: "datetime2", nullable: true),
+                    SendSMS = table.Column<bool>(type: "bit", nullable: false),
+                    OfficeId = table.Column<int>(type: "int", nullable: true),
+                    reagent = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    Background = table.Column<byte>(type: "tinyint", nullable: true),
+                    University = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    Education = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    UserName = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: true),
+                    NormalizedUserName = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: true),
+                    Email = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: true),
+                    NormalizedEmail = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: true),
+                    EmailConfirmed = table.Column<bool>(type: "bit", nullable: false),
+                    PasswordHash = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    SecurityStamp = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    ConcurrencyStamp = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    PhoneNumber = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    PhoneNumberConfirmed = table.Column<bool>(type: "bit", nullable: false),
+                    TwoFactorEnabled = table.Column<bool>(type: "bit", nullable: false),
+                    LockoutEnd = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true),
+                    LockoutEnabled = table.Column<bool>(type: "bit", nullable: false),
+                    AccessFailedCount = table.Column<int>(type: "int", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_AspNetUsers", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "PatientFileCounters",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "int", nullable: false),
+                    LastNumber = table.Column<long>(type: "bigint", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_PatientFileCounters", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "PatientFolders",
+                columns: table => new
+                {
+                    Id = table.Column<long>(type: "bigint", nullable: false)
+                        .Annotation("SqlServer:Identity", "1, 1"),
+                    FileNo = table.Column<string>(type: "nvarchar(20)", maxLength: 20, nullable: false),
+                    CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
+                    UpdatedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
+                    IsActive = table.Column<bool>(type: "bit", nullable: false),
+                    FirstName = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
+                    LastName = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
+                    Phone = table.Column<string>(type: "nvarchar(20)", maxLength: 20, nullable: false),
+                    Gender = table.Column<bool>(type: "bit", nullable: false),
+                    NationalCode = table.Column<string>(type: "nvarchar(10)", maxLength: 10, nullable: true),
+                    MedicalConditionsJson = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    MedicalNote = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: true),
+                    HasInsurance = table.Column<bool>(type: "bit", nullable: false),
+                    InsuranceType = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: true),
+                    InsuranceNumber = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: true),
+                    IsActiveInsurance = table.Column<bool>(type: "bit", nullable: false),
+                    InsuranceFromDate = table.Column<DateOnly>(type: "date", nullable: true),
+                    InsuranceToDate = table.Column<DateOnly>(type: "date", nullable: true),
+                    InsuranceCoverageLimit = table.Column<decimal>(type: "decimal(18,2)", precision: 18, scale: 2, nullable: true),
+                    InsuranceRemainingLimit = table.Column<decimal>(type: "decimal(18,2)", precision: 18, scale: 2, nullable: true),
+                    InsuranceFranchisePercent = table.Column<decimal>(type: "decimal(5,2)", precision: 5, scale: 2, nullable: true),
+                    LastInsuranceInquiryAt = table.Column<DateTime>(type: "datetime2", nullable: true),
+                    BirthDate = table.Column<DateTime>(type: "datetime2", nullable: true),
+                    BloodType = table.Column<string>(type: "nvarchar(10)", maxLength: 10, nullable: true),
+                    Job = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: true),
+                    Address = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    ReferralSource = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: true),
+                    Notes = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_PatientFolders", x => x.Id);
                 });
 
             migrationBuilder.CreateTable(
@@ -61,6 +157,12 @@ namespace DentalManager.Infrastructure.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_AspNetUserClaims", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_AspNetUserClaims_AspNetUsers_UserId",
+                        column: x => x.UserId,
+                        principalTable: "AspNetUsers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -75,6 +177,12 @@ namespace DentalManager.Infrastructure.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_AspNetUserLogins", x => new { x.LoginProvider, x.ProviderKey });
+                    table.ForeignKey(
+                        name: "FK_AspNetUserLogins_AspNetUsers_UserId",
+                        column: x => x.UserId,
+                        principalTable: "AspNetUsers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -93,54 +201,12 @@ namespace DentalManager.Infrastructure.Migrations
                         principalTable: "AspNetRoles",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "AspNetUsers",
-                columns: table => new
-                {
-                    Id = table.Column<string>(type: "nvarchar(450)", nullable: false),
-                    LatestActivity = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    PasswordChangeDate = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    IsActive = table.Column<bool>(type: "bit", nullable: true),
-                    EmpIdCode = table.Column<long>(type: "bigint", nullable: true),
-                    FirstName = table.Column<string>(type: "nvarchar(450)", maxLength: 450, nullable: true),
-                    LastName = table.Column<string>(type: "nvarchar(450)", maxLength: 450, nullable: true),
-                    CodeMelli = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    Gender = table.Column<bool>(type: "bit", nullable: false),
-                    Photo = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    PhotoUploadDate = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    VerifiedPhone = table.Column<bool>(type: "bit", nullable: false),
-                    RegisterDate = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    Address = table.Column<string>(type: "nvarchar(450)", maxLength: 450, nullable: true),
-                    AddressHome = table.Column<string>(type: "nvarchar(450)", maxLength: 450, nullable: true),
-                    BirthDate = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    SendSMS = table.Column<bool>(type: "bit", nullable: false),
-                    OfficeId = table.Column<int>(type: "int", nullable: true),
-                    reagent = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    Background = table.Column<byte>(type: "tinyint", nullable: true),
-                    University = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    Education = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    DoctorId = table.Column<long>(type: "bigint", nullable: true),
-                    EmployeeId = table.Column<long>(type: "bigint", nullable: true),
-                    UserName = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: true),
-                    NormalizedUserName = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: true),
-                    Email = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: true),
-                    NormalizedEmail = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: true),
-                    EmailConfirmed = table.Column<bool>(type: "bit", nullable: false),
-                    PasswordHash = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    SecurityStamp = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    ConcurrencyStamp = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    PhoneNumber = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    PhoneNumberConfirmed = table.Column<bool>(type: "bit", nullable: false),
-                    TwoFactorEnabled = table.Column<bool>(type: "bit", nullable: false),
-                    LockoutEnd = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true),
-                    LockoutEnabled = table.Column<bool>(type: "bit", nullable: false),
-                    AccessFailedCount = table.Column<int>(type: "int", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_AspNetUsers", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_AspNetUserRoles_AspNetUsers_UserId",
+                        column: x => x.UserId,
+                        principalTable: "AspNetUsers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -170,34 +236,29 @@ namespace DentalManager.Infrastructure.Migrations
                     Id = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
                     UserId = table.Column<string>(type: "nvarchar(450)", nullable: false),
-                    StartDate = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    Duration = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    EndDate = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    ContractType = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    StartDate = table.Column<DateOnly>(type: "date", nullable: false),
+                    Duration = table.Column<string>(type: "nvarchar(10)", maxLength: 10, nullable: false),
+                    EndDate = table.Column<DateOnly>(type: "date", nullable: true),
+                    ContractType = table.Column<string>(type: "nvarchar(30)", maxLength: 30, nullable: true),
                     JobTitle = table.Column<string>(type: "nvarchar(max)", nullable: true),
                     Duties = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    PaymentType = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    BaseSalary = table.Column<decimal>(type: "decimal(18,2)", nullable: false),
-                    Commission = table.Column<decimal>(type: "decimal(18,2)", nullable: false),
-                    Bonus = table.Column<decimal>(type: "decimal(18,2)", nullable: false),
-                    Transport = table.Column<decimal>(type: "decimal(18,2)", nullable: false),
-                    Overtime = table.Column<decimal>(type: "decimal(18,2)", nullable: false),
-                    Insurance = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    CardNumber = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    Tax = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    PaymentType = table.Column<string>(type: "nvarchar(30)", maxLength: 30, nullable: false),
+                    BaseSalary = table.Column<decimal>(type: "decimal(18,2)", precision: 18, scale: 2, nullable: false),
+                    Commission = table.Column<decimal>(type: "decimal(18,2)", precision: 18, scale: 2, nullable: false),
+                    Bonus = table.Column<decimal>(type: "decimal(18,2)", precision: 18, scale: 2, nullable: false),
+                    Transport = table.Column<decimal>(type: "decimal(18,2)", precision: 18, scale: 2, nullable: false),
+                    Overtime = table.Column<decimal>(type: "decimal(18,2)", precision: 18, scale: 2, nullable: false),
+                    Insurance = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
+                    CardNumber = table.Column<string>(type: "nvarchar(30)", maxLength: 30, nullable: true),
+                    Tax = table.Column<string>(type: "nvarchar(20)", maxLength: 20, nullable: false),
                     ClausesJson = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    Status = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    Status = table.Column<string>(type: "nvarchar(20)", maxLength: 20, nullable: false),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    ApplicationUserId = table.Column<string>(type: "nvarchar(450)", nullable: true)
+                    TerminatedAt = table.Column<DateTime>(type: "datetime2", nullable: true)
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_Contracts", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_Contracts_AspNetUsers_ApplicationUserId",
-                        column: x => x.ApplicationUserId,
-                        principalTable: "AspNetUsers",
-                        principalColumn: "Id");
                     table.ForeignKey(
                         name: "FK_Contracts_AspNetUsers_UserId",
                         column: x => x.UserId,
@@ -213,8 +274,8 @@ namespace DentalManager.Infrastructure.Migrations
                     Id = table.Column<long>(type: "bigint", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
                     UserId = table.Column<string>(type: "nvarchar(450)", nullable: false),
-                    MedicalCode = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    Specialty = table.Column<string>(type: "nvarchar(max)", nullable: true)
+                    MedicalCode = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: true),
+                    Specialty = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: true)
                 },
                 constraints: table =>
                 {
@@ -234,7 +295,7 @@ namespace DentalManager.Infrastructure.Migrations
                     Id = table.Column<long>(type: "bigint", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
                     UserId = table.Column<string>(type: "nvarchar(450)", nullable: false),
-                    Position = table.Column<string>(type: "nvarchar(max)", nullable: true)
+                    Position = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true)
                 },
                 constraints: table =>
                 {
@@ -278,7 +339,7 @@ namespace DentalManager.Infrastructure.Migrations
                     Id = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
                     UserId = table.Column<string>(type: "nvarchar(450)", nullable: false),
-                    Token = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    Token = table.Column<string>(type: "nvarchar(450)", nullable: false),
                     ExpiresAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     IsRevoked = table.Column<bool>(type: "bit", nullable: false),
                     ReplacedByToken = table.Column<string>(type: "nvarchar(max)", nullable: true),
@@ -303,18 +364,12 @@ namespace DentalManager.Infrastructure.Migrations
                     Id = table.Column<long>(type: "bigint", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
                     UserId = table.Column<string>(type: "nvarchar(450)", nullable: false),
-                    Date = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    Reason = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    ApplicationUserId = table.Column<string>(type: "nvarchar(450)", nullable: true)
+                    Date = table.Column<DateTime>(type: "date", nullable: false),
+                    Reason = table.Column<string>(type: "nvarchar(max)", nullable: true)
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_UserAbsences", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_UserAbsences_AspNetUsers_ApplicationUserId",
-                        column: x => x.ApplicationUserId,
-                        principalTable: "AspNetUsers",
-                        principalColumn: "Id");
                     table.ForeignKey(
                         name: "FK_UserAbsences_AspNetUsers_UserId",
                         column: x => x.UserId,
@@ -333,17 +388,11 @@ namespace DentalManager.Infrastructure.Migrations
                     DayOfWeek = table.Column<int>(type: "int", nullable: false),
                     ShiftType = table.Column<string>(type: "nvarchar(max)", nullable: false),
                     StartTime = table.Column<TimeSpan>(type: "time", nullable: true),
-                    EndTime = table.Column<TimeSpan>(type: "time", nullable: true),
-                    ApplicationUserId = table.Column<string>(type: "nvarchar(450)", nullable: true)
+                    EndTime = table.Column<TimeSpan>(type: "time", nullable: true)
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_UserShifts", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_UserShifts_AspNetUsers_ApplicationUserId",
-                        column: x => x.ApplicationUserId,
-                        principalTable: "AspNetUsers",
-                        principalColumn: "Id");
                     table.ForeignKey(
                         name: "FK_UserShifts_AspNetUsers_UserId",
                         column: x => x.UserId,
@@ -352,17 +401,56 @@ namespace DentalManager.Infrastructure.Migrations
                         onDelete: ReferentialAction.Cascade);
                 });
 
+            migrationBuilder.CreateTable(
+                name: "Appointments",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "int", nullable: false)
+                        .Annotation("SqlServer:Identity", "1, 1"),
+                    PatientFolderId = table.Column<long>(type: "bigint", nullable: false),
+                    DoctorId = table.Column<long>(type: "bigint", nullable: false),
+                    ScheduledAt = table.Column<DateTime>(type: "datetime2", nullable: false),
+                    Status = table.Column<short>(type: "smallint", nullable: false),
+                    VisitType = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: true),
+                    Notes = table.Column<string>(type: "nvarchar(1000)", maxLength: 1000, nullable: true),
+                    CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_Appointments", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_Appointments_Doctors_DoctorId",
+                        column: x => x.DoctorId,
+                        principalTable: "Doctors",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_Appointments_PatientFolders_PatientFolderId",
+                        column: x => x.PatientFolderId,
+                        principalTable: "PatientFolders",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Appointments_DoctorId_ScheduledAt",
+                table: "Appointments",
+                columns: new[] { "DoctorId", "ScheduledAt" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Appointments_PatientFolderId",
+                table: "Appointments",
+                column: "PatientFolderId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Appointments_ScheduledAt",
+                table: "Appointments",
+                column: "ScheduledAt");
+
             migrationBuilder.CreateIndex(
                 name: "IX_AspNetRoleClaims_RoleId",
                 table: "AspNetRoleClaims",
                 column: "RoleId");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_AspNetRoles_Name",
-                table: "AspNetRoles",
-                column: "Name",
-                unique: true,
-                filter: "([Name] IS NOT NULL)");
 
             migrationBuilder.CreateIndex(
                 name: "RoleNameIndex",
@@ -399,33 +487,23 @@ namespace DentalManager.Infrastructure.Migrations
                 column: "NormalizedEmail");
 
             migrationBuilder.CreateIndex(
-                name: "IX_ApplicationUsers_Email",
+                name: "IX_AspNetUsers_Email",
                 table: "AspNetUsers",
                 column: "Email",
                 unique: true,
                 filter: "([Email] IS NOT NULL)");
 
             migrationBuilder.CreateIndex(
-                name: "IX_ApplicationUsers_OfficeId",
+                name: "IX_AspNetUsers_OfficeId",
                 table: "AspNetUsers",
                 column: "OfficeId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_ApplicationUsers_UserName",
+                name: "IX_AspNetUsers_UserName",
                 table: "AspNetUsers",
                 column: "UserName",
                 unique: true,
                 filter: "([UserName] IS NOT NULL)");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_AspNetUsers_DoctorId",
-                table: "AspNetUsers",
-                column: "DoctorId");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_AspNetUsers_EmployeeId",
-                table: "AspNetUsers",
-                column: "EmployeeId");
 
             migrationBuilder.CreateIndex(
                 name: "UserNameIndex",
@@ -433,18 +511,6 @@ namespace DentalManager.Infrastructure.Migrations
                 column: "NormalizedUserName",
                 unique: true,
                 filter: "[NormalizedUserName] IS NOT NULL");
-
-            migrationBuilder.CreateIndex(
-                name: "UserNameIndex1",
-                table: "AspNetUsers",
-                column: "NormalizedUserName",
-                unique: true,
-                filter: "([NormalizedUserName] IS NOT NULL)");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_Contracts_ApplicationUserId",
-                table: "Contracts",
-                column: "ApplicationUserId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Contracts_UserId",
@@ -464,9 +530,31 @@ namespace DentalManager.Infrastructure.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "IX_PatientFolders_FileNo",
+                table: "PatientFolders",
+                column: "FileNo",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PatientFolders_NationalCode",
+                table: "PatientFolders",
+                column: "NationalCode");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PatientFolders_Phone",
+                table: "PatientFolders",
+                column: "Phone");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_TlbLoginLogs_UserId",
                 table: "TlbLoginLogs",
                 column: "UserId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_TlbRefreshTokens_Token",
+                table: "TlbRefreshTokens",
+                column: "Token",
+                unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_TlbRefreshTokens_UserId",
@@ -474,74 +562,23 @@ namespace DentalManager.Infrastructure.Migrations
                 column: "UserId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_UserAbsences_ApplicationUserId",
+                name: "IX_UserAbsences_UserId_Date",
                 table: "UserAbsences",
-                column: "ApplicationUserId");
+                columns: new[] { "UserId", "Date" },
+                unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_UserAbsences_UserId",
-                table: "UserAbsences",
-                column: "UserId");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_UserShifts_ApplicationUserId",
+                name: "IX_UserShifts_UserId_DayOfWeek",
                 table: "UserShifts",
-                column: "ApplicationUserId");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_UserShifts_UserId",
-                table: "UserShifts",
-                column: "UserId");
-
-            migrationBuilder.AddForeignKey(
-                name: "FK_AspNetUserClaims_AspNetUsers_UserId",
-                table: "AspNetUserClaims",
-                column: "UserId",
-                principalTable: "AspNetUsers",
-                principalColumn: "Id",
-                onDelete: ReferentialAction.Cascade);
-
-            migrationBuilder.AddForeignKey(
-                name: "FK_AspNetUserLogins_AspNetUsers_UserId",
-                table: "AspNetUserLogins",
-                column: "UserId",
-                principalTable: "AspNetUsers",
-                principalColumn: "Id",
-                onDelete: ReferentialAction.Cascade);
-
-            migrationBuilder.AddForeignKey(
-                name: "FK_AspNetUserRoles_AspNetUsers_UserId",
-                table: "AspNetUserRoles",
-                column: "UserId",
-                principalTable: "AspNetUsers",
-                principalColumn: "Id",
-                onDelete: ReferentialAction.Cascade);
-
-            migrationBuilder.AddForeignKey(
-                name: "FK_AspNetUsers_Doctors_DoctorId",
-                table: "AspNetUsers",
-                column: "DoctorId",
-                principalTable: "Doctors",
-                principalColumn: "Id");
-
-            migrationBuilder.AddForeignKey(
-                name: "FK_AspNetUsers_Employees_EmployeeId",
-                table: "AspNetUsers",
-                column: "EmployeeId",
-                principalTable: "Employees",
-                principalColumn: "Id");
+                columns: new[] { "UserId", "DayOfWeek" },
+                unique: true);
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropForeignKey(
-                name: "FK_Doctors_AspNetUsers_UserId",
-                table: "Doctors");
-
-            migrationBuilder.DropForeignKey(
-                name: "FK_Employees_AspNetUsers_UserId",
-                table: "Employees");
+            migrationBuilder.DropTable(
+                name: "Appointments");
 
             migrationBuilder.DropTable(
                 name: "AspNetRoleClaims");
@@ -562,6 +599,12 @@ namespace DentalManager.Infrastructure.Migrations
                 name: "Contracts");
 
             migrationBuilder.DropTable(
+                name: "Employees");
+
+            migrationBuilder.DropTable(
+                name: "PatientFileCounters");
+
+            migrationBuilder.DropTable(
                 name: "TlbLoginLogs");
 
             migrationBuilder.DropTable(
@@ -574,16 +617,16 @@ namespace DentalManager.Infrastructure.Migrations
                 name: "UserShifts");
 
             migrationBuilder.DropTable(
+                name: "Doctors");
+
+            migrationBuilder.DropTable(
+                name: "PatientFolders");
+
+            migrationBuilder.DropTable(
                 name: "AspNetRoles");
 
             migrationBuilder.DropTable(
                 name: "AspNetUsers");
-
-            migrationBuilder.DropTable(
-                name: "Doctors");
-
-            migrationBuilder.DropTable(
-                name: "Employees");
         }
     }
 }

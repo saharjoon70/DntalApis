@@ -5,7 +5,7 @@
 namespace DentalManager.Infrastructure.Migrations
 {
     /// <inheritdoc />
-    public partial class mig2 : Migration
+    public partial class mig55 : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)

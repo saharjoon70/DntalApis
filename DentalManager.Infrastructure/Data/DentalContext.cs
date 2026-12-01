@@ -22,6 +22,15 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
     public virtual DbSet<Employee> Employees { get; set; } = null!;
     public virtual DbSet<UserAbsence> UserAbsences { get; set; } = null!;
     public virtual DbSet<UserShift> UserShifts { get; set; } = null!;
+    public virtual DbSet<PatientFolder> PatientFolders { get; set; } = null!;
+    public virtual DbSet<PatientFileCounter> PatientFileCounters { get; set; } = null!;
+    public virtual DbSet<Appointment> Appointments { get; set; } = null!;
+    public virtual DbSet<ServiceCategory> ServiceCategories { get; set; } = null!;
+    public virtual DbSet<Service> Services { get; set; } = null!;
+    public virtual DbSet<TariffGroup> TariffGroups { get; set; } = null!;
+    public virtual DbSet<ServiceTariff> ServiceTariffs { get; set; } = null!;
+    public virtual DbSet<InsuranceContract> InsuranceContracts { get; set; } = null!;
+    public virtual DbSet<InsuranceServiceCoverage> InsuranceServiceCoverages { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -130,6 +139,169 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
         modelBuilder.Entity<TlbLoginLog>(entity =>
         {
             entity.HasOne(e => e.User).WithMany(u => u.LoginLogs).HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ═══ PatientFolder ═══
+        modelBuilder.Entity<PatientFolder>(entity =>
+        {
+            entity.ToTable("PatientFolders");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedOnAdd();           // ⭐ auto-increment
+            entity.Property(e => e.FileNo).HasMaxLength(20).IsRequired();
+            entity.HasIndex(e => e.FileNo).IsUnique();
+
+            entity.Property(e => e.FirstName).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.LastName).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.Phone).HasMaxLength(20).IsRequired();
+            entity.HasIndex(e => e.Phone);
+
+            entity.Property(e => e.NationalCode).HasMaxLength(10);
+            entity.HasIndex(e => e.NationalCode);
+
+            entity.Property(e => e.MedicalNote).HasMaxLength(2000);
+            entity.HasOne(e => e.InsuranceContract).WithMany()
+             .HasForeignKey(e => e.InsuranceContractId)
+             .OnDelete(DeleteBehavior.SetNull);
+            entity.Property(e => e.InsuranceNumber).HasMaxLength(50);
+            entity.Property(e => e.InsuranceCoverageLimit).HasPrecision(18, 2);
+            entity.Property(e => e.InsuranceRemainingLimit).HasPrecision(18, 2);
+            entity.Property(e => e.InsuranceFranchisePercent).HasPrecision(5, 2);
+            entity.Property(e => e.BloodType).HasMaxLength(10);
+            entity.Property(e => e.Job).HasMaxLength(200);
+            entity.Property(e => e.Address).HasMaxLength(500);
+            entity.Property(e => e.ReferralSource).HasMaxLength(50);
+            entity.Property(e => e.Notes).HasMaxLength(2000);
+            entity.HasMany(e => e.Appointments)
+             .WithOne(p => p.PatientFolder)
+             .HasForeignKey(p => p.PatientFolderId)   // FK در Appointment
+             .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.InsuranceContract)
+      .WithMany()
+      .HasForeignKey(e => e.InsuranceContractId)
+      .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<Appointment>(entity =>
+        {
+            entity.ToTable("Appointments");
+            entity.HasKey(e => e.Id);
+            // Status و VisitType
+            entity.Property(e => e.Status);                           // ⭐ short
+            entity.Property(e => e.VisitType).HasMaxLength(50);
+            entity.Property(e => e.Notes).HasMaxLength(1000);
+            entity.HasIndex(e => e.ScheduledAt);
+            entity.HasIndex(e => new { e.DoctorId, e.ScheduledAt });
+
+            entity.HasOne(e => e.PatientFolder)
+                  .WithMany(p => p.Appointments)
+                  .HasForeignKey(e => e.PatientFolderId)              // ⭐ long
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.Doctor)
+                  .WithMany()
+                  .HasForeignKey(e => e.DoctorId)
+                  .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<PatientFileCounter>(entity =>
+        {
+            entity.ToTable("PatientFileCounters");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+        });
+
+        // ═══ ServiceCategory ═══
+        modelBuilder.Entity<ServiceCategory>(entity =>
+        {
+            entity.ToTable("ServiceCategories");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Code).HasMaxLength(50).IsRequired();
+            entity.HasIndex(e => e.Code).IsUnique();
+            entity.Property(e => e.Name).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.FaName).HasMaxLength(100);
+            entity.Property(e => e.Icon).HasMaxLength(50);
+            entity.Property(e => e.Color).HasMaxLength(20);
+        });
+
+        // ═══ Service ═══
+        modelBuilder.Entity<Service>(entity =>
+        {
+            entity.ToTable("Services");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Code).HasMaxLength(100).IsRequired();
+            entity.HasIndex(e => e.Code).IsUnique();
+            entity.Property(e => e.Name).HasMaxLength(200).IsRequired();
+            entity.Property(e => e.Description).HasMaxLength(1000);
+            entity.Property(e => e.Icon).HasMaxLength(50);
+
+            entity.HasOne(e => e.Category)
+                  .WithMany(c => c.Services)
+                  .HasForeignKey(e => e.CategoryId)
+                  .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ═══ TariffGroup ═══
+        modelBuilder.Entity<TariffGroup>(entity =>
+        {
+            entity.ToTable("TariffGroups");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Code).HasMaxLength(50).IsRequired();
+            entity.HasIndex(e => e.Code).IsUnique();
+            entity.Property(e => e.Name).HasMaxLength(100).IsRequired();
+        });
+
+        // ═══ ServiceTariff ═══
+        modelBuilder.Entity<ServiceTariff>(entity =>
+        {
+            entity.ToTable("ServiceTariffs");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Price).HasPrecision(18, 2);
+            entity.HasIndex(e => new { e.ServiceId, e.TariffGroupId }).IsUnique();
+
+            entity.HasOne(e => e.Service)
+                  .WithMany(s => s.Tariffs)
+                  .HasForeignKey(e => e.ServiceId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.TariffGroup)
+                  .WithMany(g => g.ServiceTariffs)
+                  .HasForeignKey(e => e.TariffGroupId)
+                  .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ═══ InsuranceContract ═══
+        modelBuilder.Entity<InsuranceContract>(entity =>
+        {
+            entity.ToTable("InsuranceContracts");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Code).HasMaxLength(50).IsRequired();
+            entity.HasIndex(e => e.Code).IsUnique();
+            entity.Property(e => e.Name).HasMaxLength(200).IsRequired();
+            entity.Property(e => e.CoveragePercent).HasPrecision(5, 2);
+            entity.Property(e => e.FranchisePercent).HasPrecision(5, 2);
+            entity.Property(e => e.MaxCoveragePerService).HasPrecision(18, 2);
+            entity.Property(e => e.MaxCoveragePerYear).HasPrecision(18, 2);
+        });
+
+        // ═══ InsuranceServiceCoverage ═══
+        modelBuilder.Entity<InsuranceServiceCoverage>(entity =>
+        {
+            entity.ToTable("InsuranceServiceCoverages");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.CoveragePercentOverride).HasPrecision(5, 2);
+            entity.Property(e => e.MaxAmount).HasPrecision(18, 2);
+            entity.Property(e => e.Notes).HasMaxLength(500);
+            entity.HasIndex(e => new { e.InsuranceContractId, e.ServiceId }).IsUnique();
+
+            entity.HasOne(e => e.InsuranceContract)
+                  .WithMany(c => c.Coverages)
+                  .HasForeignKey(e => e.InsuranceContractId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.Service)
+                  .WithMany(s => s.InsuranceCoverages)
+                  .HasForeignKey(e => e.ServiceId)
+                  .OnDelete(DeleteBehavior.Cascade);
         });
 
         OnModelCreatingPartial(modelBuilder);

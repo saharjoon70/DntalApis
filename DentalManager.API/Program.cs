@@ -54,7 +54,11 @@ builder.Services.AddMemoryCache();
 var app = builder.Build();
 
 //await DbSeeder.SeedAsync(app.Services);
-
+using (var scope = app.Services.CreateScope())
+{
+    var ctx = scope.ServiceProvider.GetRequiredService<DentalContext>();
+    await ServiceSeedData.SeedAsync(ctx);
+}
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
