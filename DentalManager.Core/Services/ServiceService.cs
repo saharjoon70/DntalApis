@@ -12,14 +12,12 @@ public class ServiceService : IServiceService
 
     public ServiceService(DentalContext ctx) => _ctx = ctx;
 
-    // ═══════════════════════════════════════
-    // لیست
-    // ═══════════════════════════════════════
     public async Task<ServiceListResult> GetListAsync(ServiceQueryDto q, CancellationToken ct = default)
     {
         var query = _ctx.Services
             .Include(s => s.Category)
             .Include(s => s.Tariffs).ThenInclude(t => t.TariffGroup)
+            .Include(s => s.ServiceDoctors).ThenInclude(ds => ds.Doctor).ThenInclude(d => d.User)
             .AsNoTracking()
             .AsQueryable();
 
@@ -35,12 +33,16 @@ public class ServiceService : IServiceService
         if (q.CategoryId.HasValue)
             query = query.Where(x => x.CategoryId == q.CategoryId.Value);
 
+        if (q.DoctorId.HasValue)
+            query = query.Where(x =>
+                !x.ServiceDoctors.Any() ||
+                x.ServiceDoctors.Any(ds => ds.DoctorId == q.DoctorId.Value && ds.IsActive));
+
         if (q.IsActive.HasValue)
             query = query.Where(x => x.IsActive == q.IsActive.Value);
 
         var total = await query.CountAsync(ct);
 
-        // KPI
         var totalServices = await _ctx.Services.CountAsync(ct);
         var activeServices = await _ctx.Services.CountAsync(s => s.IsActive, ct);
         var totalCategories = await _ctx.ServiceCategories.CountAsync(ct);
@@ -70,14 +72,12 @@ public class ServiceService : IServiceService
         var s = await _ctx.Services
             .Include(x => x.Category)
             .Include(x => x.Tariffs).ThenInclude(t => t.TariffGroup)
+            .Include(x => x.ServiceDoctors).ThenInclude(ds => ds.Doctor).ThenInclude(d => d.User)
             .AsNoTracking()
             .FirstOrDefaultAsync(x => x.Id == id, ct);
         return s == null ? null : Map(s);
     }
 
-    // ═══════════════════════════════════════
-    // ایجاد
-    // ═══════════════════════════════════════
     public async Task<ServiceDto> CreateAsync(ServiceCreateDto dto, CancellationToken ct = default)
     {
         if (await _ctx.Services.AnyAsync(s => s.Code == dto.Code, ct))
@@ -86,7 +86,7 @@ public class ServiceService : IServiceService
         if (!await _ctx.ServiceCategories.AnyAsync(c => c.Id == dto.CategoryId, ct))
             throw new InvalidOperationException($"Category {dto.CategoryId} not found");
 
-        var entity = new Service
+        var entity = new Domain.Entities.Service
         {
             Code = dto.Code,
             Name = dto.Name,
@@ -101,7 +101,6 @@ public class ServiceService : IServiceService
         _ctx.Services.Add(entity);
         await _ctx.SaveChangesAsync(ct);
 
-        // قیمت‌ها
         foreach (var t in dto.Tariffs)
         {
             _ctx.ServiceTariffs.Add(new ServiceTariff
@@ -113,19 +112,19 @@ public class ServiceService : IServiceService
                 IsActive = true
             });
         }
-        await _ctx.SaveChangesAsync(ct);
 
+        SaveServiceDoctors(entity.Id, dto.Doctors);
+
+        await _ctx.SaveChangesAsync(ct);
         return await GetByIdAsync(entity.Id, ct) ?? Map(entity);
     }
 
-    // ═══════════════════════════════════════
-    // ویرایش
-    // ═══════════════════════════════════════
     public async Task<ServiceDto> UpdateAsync(int id, ServiceUpdateDto dto, CancellationToken ct = default)
     {
         var s = await _ctx.Services
             .Include(x => x.Category)
             .Include(x => x.Tariffs).ThenInclude(t => t.TariffGroup)
+            .Include(x => x.ServiceDoctors)
             .FirstOrDefaultAsync(x => x.Id == id, ct)
             ?? throw new KeyNotFoundException($"Service {id} not found");
 
@@ -138,13 +137,48 @@ public class ServiceService : IServiceService
         if (dto.SortOrder.HasValue) s.SortOrder = dto.SortOrder.Value;
         if (dto.CategoryId.HasValue) s.CategoryId = dto.CategoryId.Value;
 
+        if (dto.Doctors != null)
+        {
+            _ctx.ServiceDoctors.RemoveRange(s.ServiceDoctors);
+            SaveServiceDoctors(s.Id, dto.Doctors);
+        }
+
         await _ctx.SaveChangesAsync(ct);
-        return Map(s);
+        return await GetByIdAsync(s.Id, ct) ?? Map(s);
     }
 
-    // ═══════════════════════════════════════
-    // حذف
-    // ═══════════════════════════════════════
+    private void SaveServiceDoctors(int serviceId, List<DoctorServiceItemDto> doctors)
+    {
+        foreach (var doc in doctors)
+        {
+            if (doc.Tariffs != null && doc.Tariffs.Count > 0)
+            {
+                foreach (var t in doc.Tariffs)
+                {
+                    _ctx.ServiceDoctors.Add(new ServiceDoctor
+                    {
+                        DoctorId = doc.DoctorId,
+                        ServiceId = serviceId,
+                        TariffGroupId = t.TariffGroupId,
+                        CustomPrice = t.Price,
+                        IsActive = true
+                    });
+                }
+            }
+            else
+            {
+                _ctx.ServiceDoctors.Add(new ServiceDoctor
+                {
+                    DoctorId = doc.DoctorId,
+                    ServiceId = serviceId,
+                    TariffGroupId = null,
+                    CustomPrice = null,
+                    IsActive = true
+                });
+            }
+        }
+    }
+
     public async Task DeleteAsync(int id, CancellationToken ct = default)
     {
         var s = await _ctx.Services.FirstOrDefaultAsync(x => x.Id == id, ct)
@@ -153,9 +187,6 @@ public class ServiceService : IServiceService
         await _ctx.SaveChangesAsync(ct);
     }
 
-    // ═══════════════════════════════════════
-    // دسته‌ها
-    // ═══════════════════════════════════════
     public async Task<List<ServiceCategoryDto>> GetCategoriesAsync(CancellationToken ct = default)
     {
         return await _ctx.ServiceCategories
@@ -176,9 +207,6 @@ public class ServiceService : IServiceService
             .ToListAsync(ct);
     }
 
-    // ═══════════════════════════════════════
-    // به‌روزرسانی قیمت یک خدمت
-    // ═══════════════════════════════════════
     public async Task<ServiceDto> UpdatePricesAsync(int id, ServicePriceUpdateDto dto, CancellationToken ct = default)
     {
         var s = await _ctx.Services
@@ -204,12 +232,9 @@ public class ServiceService : IServiceService
         }
 
         await _ctx.SaveChangesAsync(ct);
-        return Map(s);
+        return await GetByIdAsync(s.Id, ct) ?? Map(s);
     }
 
-    // ═══════════════════════════════════════
-    // به‌روزرسانی گروهی قیمت
-    // ═══════════════════════════════════════
     public async Task<int> BulkPriceUpdateAsync(BulkPriceUpdateDto dto, CancellationToken ct = default)
     {
         if (dto.ServiceIds.Count == 0)
@@ -236,11 +261,34 @@ public class ServiceService : IServiceService
         return tariffs.Count;
     }
 
-    // ═══════════════════════════════════════
-    // Map
-    // ═══════════════════════════════════════
-    private static ServiceDto Map(Service s)
+    private static ServiceDto Map(Domain.Entities.Service s)
     {
+        var doctorsGrouped = s.ServiceDoctors
+            .Where(ds => ds.IsActive)
+            .GroupBy(ds => ds.DoctorId)
+            .Select(g =>
+            {
+                var first = g.First();
+                var fullName = first.Doctor?.User != null
+                    ? $"{first.Doctor.User.FirstName} {first.Doctor.User.LastName}".Trim()
+                    : $"پزشک #{first.DoctorId}";
+
+                return new DoctorServiceItemDto
+                {
+                    DoctorId = g.Key,
+                    DoctorName = string.IsNullOrWhiteSpace(fullName) ? $"پزشک #{g.Key}" : fullName,
+                    Tariffs = g
+                        .Where(x => x.TariffGroupId.HasValue)
+                        .Select(x => new ServiceTariffCreateDto
+                        {
+                            TariffGroupId = x.TariffGroupId!.Value,
+                            Price = x.CustomPrice ?? 0
+                        })
+                        .ToList()
+                };
+            })
+            .ToList();
+
         return new ServiceDto
         {
             Id = s.Id,
@@ -263,7 +311,8 @@ public class ServiceService : IServiceService
                     TariffGroupCode = t.TariffGroup?.Code ?? "",
                     Price = t.Price
                 })
-                .ToList()
+                .ToList(),
+            Doctors = doctorsGrouped
         };
     }
 }

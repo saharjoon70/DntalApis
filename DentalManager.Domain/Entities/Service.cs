@@ -19,4 +19,6 @@ public class Service
     public virtual ICollection<ServiceTariff> Tariffs { get; set; } = new List<ServiceTariff>();
     public virtual ICollection<InsuranceServiceCoverage> InsuranceCoverages { get; set; }
         = new List<InsuranceServiceCoverage>();
+
+    public virtual ICollection<ServiceDoctor> ServiceDoctors { get; set; } = new List<ServiceDoctor>();
 }

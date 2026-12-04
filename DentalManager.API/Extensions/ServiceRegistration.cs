@@ -1,6 +1,5 @@
 ﻿using DentalManager.Application.Interfaces;
 using DentalManager.Core.Services;
-using DentalManager.Infrastructure.ExternalServices;
 
 
 namespace DentalManager.API.Extensions;
@@ -17,6 +16,9 @@ public static class ServiceRegistration
         services.AddSingleton<ISmsService, SmsService>();
         services.AddScoped<IPatientService, PatientService>();
         services.AddScoped<IDoctorService, DoctorService>();
+        services.AddScoped<IServiceService, ServiceService>();
+        services.AddScoped<ITariffService, TariffService>();
+        services.AddScoped<IInsuranceService, InsuranceService>();
         // ========== Repository ها ==========
 
 

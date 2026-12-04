@@ -17,6 +17,9 @@ public class ServiceDto
 
     // قیمت‌ها به تفکیک گروه تعرفه
     public List<ServiceTariffDto> Tariffs { get; set; } = new();
+
+    // پزشکان انجام‌دهنده و قیمت‌های اختصاصی هر پزشک
+    public List<DoctorServiceItemDto> Doctors { get; set; } = new();
 }
 
 public class ServiceTariffDto
@@ -25,4 +28,11 @@ public class ServiceTariffDto
     public string TariffGroupName { get; set; } = "";
     public string TariffGroupCode { get; set; } = "";
     public decimal Price { get; set; }
+}
+
+public class DoctorServiceItemDto
+{
+    public long DoctorId { get; set; }
+    public string DoctorName { get; set; } = "";
+    public List<ServiceTariffCreateDto> Tariffs { get; set; } = new();
 }

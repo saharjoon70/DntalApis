@@ -15,8 +15,11 @@ public class ServiceCreateDto
 
     [Required] public int CategoryId { get; set; }
 
-    // قیمت‌ها (اختیاری — می‌توان بعداً اضافه کرد)
+    // قیمت‌های عمومی خدمت
     public List<ServiceTariffCreateDto> Tariffs { get; set; } = new();
+
+    // پزشکان انجام‌دهنده و قیمت‌هایشان
+    public List<DoctorServiceItemDto> Doctors { get; set; } = new();
 }
 
 public class ServiceTariffCreateDto

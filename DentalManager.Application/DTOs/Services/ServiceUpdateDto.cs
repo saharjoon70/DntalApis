@@ -12,4 +12,7 @@ public class ServiceUpdateDto
     public bool? IsActive { get; set; }
     public int? SortOrder { get; set; }
     public int? CategoryId { get; set; }
+
+    // به‌روزرسانی پزشکان انجام‌دهنده و قیمت‌هایشان
+    public List<DoctorServiceItemDto>? Doctors { get; set; }
 }

@@ -1,4 +1,4 @@
-﻿using DentalManager.Application.DTOs.Doctors;
+﻿using DentalManager.Application.DTOs.Patients;
 using DentalManager.Application.Interfaces;
 using DentalManager.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;

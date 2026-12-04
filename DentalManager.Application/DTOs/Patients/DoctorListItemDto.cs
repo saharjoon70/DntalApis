@@ -1,4 +1,4 @@
-﻿namespace DentalManager.Application.DTOs.Doctors;
+﻿namespace DentalManager.Application.DTOs.Patients;
 
 public class DoctorListItemDto
 {

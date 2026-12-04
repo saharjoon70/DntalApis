@@ -723,6 +723,40 @@ namespace DentalManager.Infrastructure.Migrations
                     b.ToTable("ServiceCategories", (string)null);
                 });
 
+            modelBuilder.Entity("DentalManager.Domain.Entities.ServiceDoctor", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal?>("CustomPrice")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<long>("DoctorId")
+                        .HasColumnType("bigint");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("ServiceId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TariffGroupId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DoctorId");
+
+                    b.HasIndex("ServiceId");
+
+                    b.HasIndex("TariffGroupId");
+
+                    b.ToTable("ServiceDoctors");
+                });
+
             modelBuilder.Entity("DentalManager.Domain.Entities.ServiceTariff", b =>
                 {
                     b.Property<int>("Id")
@@ -1128,6 +1162,32 @@ namespace DentalManager.Infrastructure.Migrations
                     b.Navigation("Category");
                 });
 
+            modelBuilder.Entity("DentalManager.Domain.Entities.ServiceDoctor", b =>
+                {
+                    b.HasOne("DentalManager.Domain.Entities.Doctor", "Doctor")
+                        .WithMany("ServiceDoctors")
+                        .HasForeignKey("DoctorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("DentalManager.Domain.Entities.Service", "Service")
+                        .WithMany("ServiceDoctors")
+                        .HasForeignKey("ServiceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("DentalManager.Domain.Entities.TariffGroup", "TariffGroup")
+                        .WithMany()
+                        .HasForeignKey("TariffGroupId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Doctor");
+
+                    b.Navigation("Service");
+
+                    b.Navigation("TariffGroup");
+                });
+
             modelBuilder.Entity("DentalManager.Domain.Entities.ServiceTariff", b =>
                 {
                     b.HasOne("DentalManager.Domain.Entities.Service", "Service")
@@ -1251,6 +1311,11 @@ namespace DentalManager.Infrastructure.Migrations
                     b.Navigation("UserRoles");
                 });
 
+            modelBuilder.Entity("DentalManager.Domain.Entities.Doctor", b =>
+                {
+                    b.Navigation("ServiceDoctors");
+                });
+
             modelBuilder.Entity("DentalManager.Domain.Entities.InsuranceContract", b =>
                 {
                     b.Navigation("Coverages");
@@ -1264,6 +1329,8 @@ namespace DentalManager.Infrastructure.Migrations
             modelBuilder.Entity("DentalManager.Domain.Entities.Service", b =>
                 {
                     b.Navigation("InsuranceCoverages");
+
+                    b.Navigation("ServiceDoctors");
 
                     b.Navigation("Tariffs");
                 });

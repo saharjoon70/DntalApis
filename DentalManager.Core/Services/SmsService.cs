@@ -1,7 +1,7 @@
 ﻿using DentalManager.Application.Interfaces;
 using Microsoft.Extensions.Logging;
 
-namespace DentalManager.Infrastructure.ExternalServices;
+namespace DentalManager.Core.Services;
 
 public class SmsService : ISmsService
 {

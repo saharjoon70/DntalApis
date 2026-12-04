@@ -1,4 +1,4 @@
-﻿using DentalManager.Application.DTOs.Doctors;
+﻿using DentalManager.Application.DTOs.Patients;
 
 namespace DentalManager.Application.Interfaces;
 

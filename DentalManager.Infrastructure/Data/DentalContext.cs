@@ -1,4 +1,5 @@
-﻿using DentalManager.Domain.Entities;
+﻿using DentalManager.Application.Interfaces;
+using DentalManager.Domain.Entities;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -31,6 +32,7 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
     public virtual DbSet<ServiceTariff> ServiceTariffs { get; set; } = null!;
     public virtual DbSet<InsuranceContract> InsuranceContracts { get; set; } = null!;
     public virtual DbSet<InsuranceServiceCoverage> InsuranceServiceCoverages { get; set; } = null!;
+    public DbSet<ServiceDoctor> ServiceDoctors => Set<ServiceDoctor>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -302,6 +304,25 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
                   .WithMany(s => s.InsuranceCoverages)
                   .HasForeignKey(e => e.ServiceId)
                   .OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<ServiceDoctor>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+
+            entity.HasOne(e => e.Doctor)
+                .WithMany(d => d.ServiceDoctors)
+                .HasForeignKey(e => e.DoctorId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.Service)
+                .WithMany(s => s.ServiceDoctors)
+                .HasForeignKey(e => e.ServiceId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.TariffGroup)
+                .WithMany()
+                .HasForeignKey(e => e.TariffGroupId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         OnModelCreatingPartial(modelBuilder);
