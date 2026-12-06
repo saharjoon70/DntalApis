@@ -34,6 +34,9 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
     public virtual DbSet<InsuranceServiceCoverage> InsuranceServiceCoverages { get; set; } = null!;
     public DbSet<ServiceDoctor> ServiceDoctors => Set<ServiceDoctor>();
 
+    public virtual DbSet<ShiftDefinition> ShiftDefinitions { get; set; } = null!;
+    public virtual DbSet<UserShiftRotation> UserShiftRotations { get; set; } = null!;
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -323,6 +326,26 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
                 .WithMany()
                 .HasForeignKey(e => e.TariffGroupId)
                 .OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<ShiftDefinition>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Key).HasMaxLength(50).IsRequired();
+                entity.HasIndex(e => e.Key).IsUnique();
+                entity.Property(e => e.Name).HasMaxLength(100).IsRequired();
+                entity.Property(e => e.Icon).HasMaxLength(20);
+            });
+
+            modelBuilder.Entity<UserShiftRotation>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.HasIndex(e => e.UserId).IsUnique();
+                entity.Property(e => e.Period).HasMaxLength(20);
+                entity.Property(e => e.StartDate).HasMaxLength(20);
+                entity.HasOne(e => e.User)
+                      .WithMany()
+                      .HasForeignKey(e => e.UserId)
+                      .OnDelete(DeleteBehavior.Cascade);
+            });
         });
 
         OnModelCreatingPartial(modelBuilder);

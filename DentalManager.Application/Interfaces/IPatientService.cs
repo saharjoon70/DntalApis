@@ -4,6 +4,7 @@ namespace DentalManager.Application.Interfaces;
 
 public interface IPatientService
 {
+    Task<List<PatientQuickSearchDto>> QuickSearchAsync(string? q, CancellationToken ct = default);
     Task<PatientListResult> GetListAsync(PatientQueryDto query, CancellationToken ct = default);
     Task<PatientDto?> GetByIdAsync(long id, CancellationToken ct = default);
     Task<PatientDto> CreateAsync(PatientCreateDto dto, CancellationToken ct = default);

@@ -41,6 +41,10 @@ public class PatientsController : ControllerBase
         await _service.DeleteAsync(id, ct);
         return NoContent();
     }
+    [HttpGet("quick-search")]
+    public async Task<ActionResult<List<PatientQuickSearchDto>>> QuickSearch(
+    [FromQuery] string? q, CancellationToken ct)
+    => Ok(await _service.QuickSearchAsync(q, ct));
 
     [HttpPatch("{id:long}/toggle-active")]
     public async Task<ActionResult<PatientDto>> ToggleActive(long id, CancellationToken ct)

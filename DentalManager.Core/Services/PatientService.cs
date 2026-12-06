@@ -336,4 +336,36 @@ public class PatientService : IPatientService
             LastAppointment = lastAppt
         };
     }
+
+    public async Task<List<PatientQuickSearchDto>> QuickSearchAsync(string? q, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(q))
+            return new List<PatientQuickSearchDto>();
+
+        var term = q.Trim()
+            .Replace("ي", "ی")
+            .Replace("ك", "ک");
+
+        return await _ctx.PatientFolders
+            .AsNoTracking()
+            .Where(p =>
+                p.FirstName.StartsWith(term) ||
+                p.LastName.StartsWith(term) ||
+                (p.FirstName + " " + p.LastName).StartsWith(term) ||
+                p.Phone.StartsWith(term) ||
+                (p.NationalCode != null && p.NationalCode.StartsWith(term)))
+            .OrderBy(p => p.FirstName)
+            .ThenBy(p => p.LastName)
+            .Take(15)
+            .Select(p => new PatientQuickSearchDto
+            {
+                Id = p.Id,
+                FileNo = p.FileNo,
+                FullName = (p.FirstName + " " + p.LastName).Trim(),
+                Phone = p.Phone,
+                NationalCode = p.NationalCode
+            })
+            .ToListAsync(ct);
+    }
+
 }

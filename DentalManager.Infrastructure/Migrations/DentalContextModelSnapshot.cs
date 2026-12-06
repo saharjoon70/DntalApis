@@ -227,11 +227,32 @@ namespace DentalManager.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("CancelReason")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("CompletedNote")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("Date")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<long>("DoctorId")
                         .HasColumnType("bigint");
+
+                    b.Property<int>("DurationMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<string>("MovedFrom")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("MovedTo")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("NoShowReason")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(1000)
@@ -243,8 +264,26 @@ namespace DentalManager.Infrastructure.Migrations
                     b.Property<DateTime>("ScheduledAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<int?>("ServiceId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("SessionNumber")
+                        .HasColumnType("int");
+
                     b.Property<short>("Status")
                         .HasColumnType("smallint");
+
+                    b.Property<string>("Time")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("TotalSessions")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TreatmentPlanTitle")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("VisitType")
                         .HasMaxLength(50)
@@ -255,6 +294,8 @@ namespace DentalManager.Infrastructure.Migrations
                     b.HasIndex("PatientFolderId");
 
                     b.HasIndex("ScheduledAt");
+
+                    b.HasIndex("ServiceId");
 
                     b.HasIndex("DoctorId", "ScheduledAt");
 
@@ -1084,9 +1125,15 @@ namespace DentalManager.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("DentalManager.Domain.Entities.Service", "Service")
+                        .WithMany()
+                        .HasForeignKey("ServiceId");
+
                     b.Navigation("Doctor");
 
                     b.Navigation("PatientFolder");
+
+                    b.Navigation("Service");
                 });
 
             modelBuilder.Entity("DentalManager.Domain.Entities.Contract", b =>

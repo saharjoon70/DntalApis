@@ -1,16 +1,10 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿namespace DentalManager.Domain.Entities;
 
-namespace DentalManager.Domain.Entities
+public static class AppointmentStatus
 {
-    public static class AppointmentStatus
-    {
-        public const short Scheduled = 0;
-        public const short Completed = 1;
-        public const short Cancelled = 2;
-        public const short NoShow = 3;
-    }
+    public const short Scheduled = 0; // تأیید شده
+    public const short Completed = 1; // مراجعه شده
+    public const short Cancelled = 2; // لغو شده
+    public const short NoShow = 3;    // عدم مراجعه
+    public const short Moved = 4;     // جابجا شده
 }
