@@ -20,6 +20,7 @@ public static class ServiceRegistration
         services.AddScoped<ITariffService, TariffService>();
         services.AddScoped<IInsuranceService, InsuranceService>();
         services.AddScoped<IAppointmentService, AppointmentService>();
+        services.AddScoped<IShiftService, ShiftService>();
         // ========== Repository ها ==========
 
 
