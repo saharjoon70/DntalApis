@@ -15,21 +15,94 @@ public class PatientService : IPatientService
     public PatientService(DentalContext ctx) => _ctx = ctx;
 
     // ═══════════════════════════════════════
-    // لیست
+    // سایدبار بهینه (۴۰ تا ۴۰ تا، بدون Include سنگین)
+    // ═══════════════════════════════════════
+    public async Task<PatientSidebarResultDto> GetSidebarAsync(
+        string? search, int page = 1, int pageSize = 40, CancellationToken ct = default)
+    {
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 10, 100);
+
+        var query = _ctx.PatientFolders
+            .AsNoTracking()
+            .Where(p => p.IsActive);
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().Replace("ي", "ی").Replace("ك", "ک");
+            query = query.Where(p =>
+                (p.FirstName + " " + p.LastName).Contains(term) ||
+                p.Phone.Contains(term) ||
+                p.FileNo.Contains(term) ||
+                (p.NationalCode != null && p.NationalCode.Contains(term)));
+        }
+
+        var total = await query.CountAsync(ct);
+
+        var rawItems = await query
+             .OrderByDescending(p => p.Id)
+             .Skip((page - 1) * pageSize)
+             .Take(pageSize)
+             .Select(p => new
+               {
+               p.Id,
+               p.FileNo,
+                 FullName = (p.FirstName + " " + p.LastName).Trim(),
+               p.Phone,
+               p.Gender,
+               p.BirthDate,
+               p.HasInsurance,
+                Visits = p.Appointments.Count(a => a.Status == AppointmentStatus.Completed)
+              })
+             .ToListAsync(ct);
+
+        var today = DateTime.UtcNow.Date;
+        var items = rawItems.Select(p =>
+        {
+            int? age = null;
+            if (p.BirthDate.HasValue)
+            {
+                age = today.Year - p.BirthDate.Value.Year;
+                if (p.BirthDate.Value.Date > today.AddYears(-age.Value)) age--;
+            }
+
+            return new PatientSidebarItemDto
+            {
+                Id = p.Id,
+                FileNo = p.FileNo,
+                FullName = p.FullName,
+                Phone = p.Phone,
+                Gender = p.Gender ? "male" : "female",
+                Age = age,
+                HasInsurance = p.HasInsurance,
+                Visits = p.Visits
+            };
+        }).ToList();
+
+        return new PatientSidebarResultDto
+        {
+            Items = items,
+            Total = total,
+            HasMore = (page * pageSize) < total
+        };
+    }
+
+    // ═══════════════════════════════════════
+    // لیست کامل (برای صفحه لیست بیماران)
     // ═══════════════════════════════════════
     public async Task<PatientListResult> GetListAsync(PatientQueryDto q, CancellationToken ct = default)
     {
         var query = _ctx.PatientFolders
+            .Include(p => p.InsuranceContract)
             .Include(p => p.Appointments).ThenInclude(a => a.Doctor).ThenInclude(d => d.User)
             .AsNoTracking()
             .AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(q.Search))
         {
-            var s = q.Search.Trim();
+            var s = q.Search.Trim().Replace("ي", "ی").Replace("ك", "ک");
             query = query.Where(p =>
-                p.FirstName.Contains(s) ||
-                p.LastName.Contains(s) ||
+                (p.FirstName + " " + p.LastName).Contains(s) ||
                 p.Phone.Contains(s) ||
                 p.FileNo.Contains(s) ||
                 (p.NationalCode != null && p.NationalCode.Contains(s)));
@@ -64,15 +137,36 @@ public class PatientService : IPatientService
     }
 
     // ═══════════════════════════════════════
-    // یک بیمار
+    // یک بیمار (بهینه‌شده: بدون لود کل تاریخچه نوبت‌ها)
     // ═══════════════════════════════════════
     public async Task<PatientDto?> GetByIdAsync(long id, CancellationToken ct = default)
     {
         var p = await _ctx.PatientFolders
-            .Include(x => x.Appointments).ThenInclude(a => a.Doctor).ThenInclude(d => d.User)
+            .Include(x => x.InsuranceContract)
             .AsNoTracking()
             .FirstOrDefaultAsync(x => x.Id == id, ct);
-        return p == null ? null : Map(p);
+
+        if (p == null) return null;
+
+        var dto = Map(p);
+
+        dto.LastAppointment = await _ctx.Appointments
+            .AsNoTracking()
+            .Where(a => a.PatientFolderId == id)
+            .OrderByDescending(a => a.ScheduledAt)
+            .Select(a => new AppointmentSummaryDto
+            {
+                Id = a.Id,
+                ScheduledAt = a.ScheduledAt,
+                Status = a.Status,
+                VisitType = a.VisitType,
+                DoctorName = a.Doctor != null && a.Doctor.User != null
+                    ? (a.Doctor.User.FirstName + " " + a.Doctor.User.LastName).Trim()
+                    : ""
+            })
+            .FirstOrDefaultAsync(ct);
+
+        return dto;
     }
 
     // ═══════════════════════════════════════
@@ -82,7 +176,6 @@ public class PatientService : IPatientService
     {
         var fileNo = await GenerateFileNoAsync(ct);
 
-        // ۱. ساخت PatientFolder
         var entity = new PatientFolder
         {
             FileNo = fileNo,
@@ -114,7 +207,6 @@ public class PatientService : IPatientService
             IsActive = true
         };
 
-        // ۲. اگر پزشک انتخاب شد، Appointment را به Navigation اضافه کن
         if (dto.AppointmentDoctorId.HasValue)
         {
             var doctor = await _ctx.Doctors
@@ -127,7 +219,6 @@ public class PatientService : IPatientService
             if (doctor.User == null || doctor.User.IsActive != true)
                 throw new InvalidOperationException("پزشک غیرفعال است");
 
-            // ⭐ Appointment را داخل Navigation اضافه کن — PatientFolderId را ست نکن
             entity.Appointments.Add(new Appointment
             {
                 DoctorId = doctor.Id,
@@ -139,11 +230,9 @@ public class PatientService : IPatientService
             });
         }
 
-        // ۳. PatientFolder + Appointments را با هم Save کن
         _ctx.PatientFolders.Add(entity);
         await _ctx.SaveChangesAsync(ct);
 
-        // ۴. برگردان
         return await GetByIdAsync(entity.Id, ct) ?? Map(entity);
     }
 
@@ -153,7 +242,7 @@ public class PatientService : IPatientService
     public async Task<PatientDto> UpdateAsync(long id, PatientUpdateDto dto, CancellationToken ct = default)
     {
         var p = await _ctx.PatientFolders
-            .Include(x => x.Appointments).ThenInclude(a => a.Doctor).ThenInclude(d => d.User)
+            .Include(x => x.InsuranceContract)
             .FirstOrDefaultAsync(x => x.Id == id, ct)
             ?? throw new KeyNotFoundException($"Patient {id} not found");
 
@@ -187,7 +276,7 @@ public class PatientService : IPatientService
 
         p.UpdatedAt = DateTime.UtcNow;
         await _ctx.SaveChangesAsync(ct);
-        return Map(p);
+        return await GetByIdAsync(p.Id, ct) ?? Map(p);
     }
 
     // ═══════════════════════════════════════
@@ -207,13 +296,12 @@ public class PatientService : IPatientService
     public async Task<PatientDto> ToggleActiveAsync(long id, CancellationToken ct = default)
     {
         var p = await _ctx.PatientFolders
-            .Include(x => x.Appointments).ThenInclude(a => a.Doctor).ThenInclude(d => d.User)
             .FirstOrDefaultAsync(x => x.Id == id, ct)
             ?? throw new KeyNotFoundException();
         p.IsActive = !p.IsActive;
         p.UpdatedAt = DateTime.UtcNow;
         await _ctx.SaveChangesAsync(ct);
-        return Map(p);
+        return await GetByIdAsync(p.Id, ct) ?? Map(p);
     }
 
     // ═══════════════════════════════════════
@@ -221,9 +309,7 @@ public class PatientService : IPatientService
     // ═══════════════════════════════════════
     public async Task<CheckDuplicateResultDto> CheckDuplicateAsync(CheckDuplicateRequestDto dto, CancellationToken ct = default)
     {
-        var query = _ctx.PatientFolders
-            .Include(p => p.Appointments).ThenInclude(a => a.Doctor).ThenInclude(d => d.User)
-            .AsQueryable();
+        var query = _ctx.PatientFolders.AsNoTracking().AsQueryable();
 
         PatientFolder? found = null;
 
@@ -241,7 +327,41 @@ public class PatientService : IPatientService
     }
 
     // ═══════════════════════════════════════
-    // شماره پرونده خودکار (فقط عدد)
+    // جستجوی سریع
+    // ═══════════════════════════════════════
+    public async Task<List<PatientQuickSearchDto>> QuickSearchAsync(string? q, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(q))
+            return new List<PatientQuickSearchDto>();
+
+        var term = q.Trim()
+            .Replace("ي", "ی")
+            .Replace("ك", "ک");
+
+        return await _ctx.PatientFolders
+            .AsNoTracking()
+            .Where(p =>
+                p.FirstName.StartsWith(term) ||
+                p.LastName.StartsWith(term) ||
+                (p.FirstName + " " + p.LastName).StartsWith(term) ||
+                p.Phone.StartsWith(term) ||
+                (p.NationalCode != null && p.NationalCode.StartsWith(term)))
+            .OrderBy(p => p.FirstName)
+            .ThenBy(p => p.LastName)
+            .Take(15)
+            .Select(p => new PatientQuickSearchDto
+            {
+                Id = p.Id,
+                FileNo = p.FileNo,
+                FullName = (p.FirstName + " " + p.LastName).Trim(),
+                Phone = p.Phone,
+                NationalCode = p.NationalCode
+            })
+            .ToListAsync(ct);
+    }
+
+    // ═══════════════════════════════════════
+    // شماره پرونده خودکار
     // ═══════════════════════════════════════
     private async Task<string> GenerateFileNoAsync(CancellationToken ct)
     {
@@ -253,7 +373,7 @@ public class PatientService : IPatientService
         }
         counter.LastNumber++;
         await _ctx.SaveChangesAsync(ct);
-        return counter.LastNumber.ToString();   // "1001"، "1002"
+        return counter.LastNumber.ToString();
     }
 
     // ═══════════════════════════════════════
@@ -281,7 +401,7 @@ public class PatientService : IPatientService
         }
 
         AppointmentSummaryDto? lastAppt = null;
-        var latest = p.Appointments
+        var latest = p.Appointments?
             .OrderByDescending(a => a.ScheduledAt)
             .FirstOrDefault();
         if (latest != null)
@@ -336,36 +456,4 @@ public class PatientService : IPatientService
             LastAppointment = lastAppt
         };
     }
-
-    public async Task<List<PatientQuickSearchDto>> QuickSearchAsync(string? q, CancellationToken ct = default)
-    {
-        if (string.IsNullOrWhiteSpace(q))
-            return new List<PatientQuickSearchDto>();
-
-        var term = q.Trim()
-            .Replace("ي", "ی")
-            .Replace("ك", "ک");
-
-        return await _ctx.PatientFolders
-            .AsNoTracking()
-            .Where(p =>
-                p.FirstName.StartsWith(term) ||
-                p.LastName.StartsWith(term) ||
-                (p.FirstName + " " + p.LastName).StartsWith(term) ||
-                p.Phone.StartsWith(term) ||
-                (p.NationalCode != null && p.NationalCode.StartsWith(term)))
-            .OrderBy(p => p.FirstName)
-            .ThenBy(p => p.LastName)
-            .Take(15)
-            .Select(p => new PatientQuickSearchDto
-            {
-                Id = p.Id,
-                FileNo = p.FileNo,
-                FullName = (p.FirstName + " " + p.LastName).Trim(),
-                Phone = p.Phone,
-                NationalCode = p.NationalCode
-            })
-            .ToListAsync(ct);
-    }
-
 }

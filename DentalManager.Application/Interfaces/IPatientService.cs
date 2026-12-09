@@ -12,4 +12,5 @@ public interface IPatientService
     Task DeleteAsync(long id, CancellationToken ct = default);
     Task<PatientDto> ToggleActiveAsync(long id, CancellationToken ct = default);
     Task<CheckDuplicateResultDto> CheckDuplicateAsync(CheckDuplicateRequestDto dto, CancellationToken ct = default);
+    Task<PatientSidebarResultDto> GetSidebarAsync(string? search, int page = 1, int pageSize = 40, CancellationToken ct = default);
 }

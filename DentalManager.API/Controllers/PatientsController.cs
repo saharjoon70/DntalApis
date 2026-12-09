@@ -13,6 +13,14 @@ public class PatientsController : ControllerBase
     private readonly IPatientService _service;
     public PatientsController(IPatientService service) => _service = service;
 
+    [HttpGet("sidebar")]
+    public async Task<ActionResult<PatientSidebarResultDto>> GetSidebar(
+        [FromQuery] string? search,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 40,
+        CancellationToken ct = default)
+        => Ok(await _service.GetSidebarAsync(search, page, pageSize, ct));
+
     [HttpGet]
     public async Task<ActionResult<PatientListResult>> GetList([FromQuery] PatientQueryDto query, CancellationToken ct)
         => Ok(await _service.GetListAsync(query, ct));
@@ -41,10 +49,11 @@ public class PatientsController : ControllerBase
         await _service.DeleteAsync(id, ct);
         return NoContent();
     }
+
     [HttpGet("quick-search")]
     public async Task<ActionResult<List<PatientQuickSearchDto>>> QuickSearch(
-    [FromQuery] string? q, CancellationToken ct)
-    => Ok(await _service.QuickSearchAsync(q, ct));
+        [FromQuery] string? q, CancellationToken ct)
+        => Ok(await _service.QuickSearchAsync(q, ct));
 
     [HttpPatch("{id:long}/toggle-active")]
     public async Task<ActionResult<PatientDto>> ToggleActive(long id, CancellationToken ct)
