@@ -57,10 +57,8 @@ public class ShiftService : IShiftService
         var staffList = users.Select(u =>
         {
             var weekly = Enumerable.Range(0, 7).Select(day =>
-                u.Shifts.FirstOrDefault(s => s.DayOfWeek == day)?.ShiftType
-                ?? (day == 6 ? "off" : "morning")
-            ).ToList();
-
+            u.Shifts.FirstOrDefault(s => s.DayOfWeek == day)?.ShiftType ?? "off"
+             ).ToList();
             RotatingScheduleDto? rotDto = null;
             if (rotations.TryGetValue(u.Id, out var rot))
             {
@@ -236,7 +234,7 @@ public class ShiftService : IShiftService
             for (int day = 0; day < 7; day++)
             {
                 var s = doc.User.Shifts.FirstOrDefault(x => x.DayOfWeek == day);
-                var key = s?.ShiftType?? "off";
+                var key = s?.ShiftType ?? "off";
                 defMap.TryGetValue(key, out var def);
 
                 var start = s?.StartTime ?? def?.StartTime;

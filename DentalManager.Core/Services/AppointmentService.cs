@@ -228,7 +228,6 @@ public class AppointmentService : IAppointmentService
             _ => "confirmed"
         };
 
-        // اگر Date یا Time خالی بود (مثلاً نوبت‌هایی که از فرم ثبت بیمار ایجاد شده‌اند)، از ScheduledAt استخراج کن
         var persianDate = a.Date;
         var timeStr = a.Time;
         if (string.IsNullOrWhiteSpace(persianDate) || string.IsNullOrWhiteSpace(timeStr))

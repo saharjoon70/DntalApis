@@ -18,7 +18,7 @@ public class ShiftsController : ControllerBase
         => Ok(await _service.GetBoardAsync(ct));
 
     [HttpPut("board")]
-    [Authorize(Roles = "Admin,SuperAdmin")]
+    [Authorize(Roles = "Admin,SuperAdmin,Secretary")]
     public async Task<IActionResult> SaveBoard([FromBody] SaveShiftsRequestDto dto, CancellationToken ct)
     {
         await _service.SaveBoardAsync(dto, ct);
@@ -26,7 +26,7 @@ public class ShiftsController : ControllerBase
     }
 
     [HttpPut("definitions")]
-    [Authorize(Roles = "Admin,SuperAdmin")]
+    [Authorize(Roles = "Admin,SuperAdmin,Secretary")]
     public async Task<IActionResult> SaveDefinitions([FromBody] List<ShiftDefinitionDto> dto, CancellationToken ct)
     {
         await _service.SaveDefinitionsAsync(dto, ct);
