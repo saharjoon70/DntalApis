@@ -1,0 +1,286 @@
+﻿using DentalManager.Application.DTOs.Odontogram;
+using DentalManager.Application.Interfaces;
+using DentalManager.Domain.Entities;
+using DentalManager.Infrastructure.Data;
+using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
+
+namespace DentalManager.Core.Services;
+
+public class OdontogramService : IOdontogramService
+{
+    private readonly DentalContext _ctx;
+    private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
+
+    public OdontogramService(DentalContext ctx) => _ctx = ctx;
+
+    public async Task<PatientChartBundleDto> GetPatientBundleAsync(long patientId, CancellationToken ct = default)
+    {
+        var plans = await _ctx.TreatmentPlans
+            .AsNoTracking()
+            .Where(p => p.PatientFolderId == patientId)
+            .OrderByDescending(p => p.CreatedAt)
+            .ToListAsync(ct);
+
+        var sessions = await _ctx.TreatmentSessions
+            .AsNoTracking()
+            .Where(s => s.PatientFolderId == patientId)
+            .OrderByDescending(s => s.SessionDate)
+            .ToListAsync(ct);
+
+        var records = await _ctx.OdontogramRecords
+            .AsNoTracking()
+            .Where(r => r.PatientFolderId == patientId)
+            .OrderBy(r => r.CreatedAt)
+            .ToListAsync(ct);
+
+        return new PatientChartBundleDto
+        {
+            Plans = plans.Select(MapPlan).ToList(),
+            Sessions = sessions.Select(MapSession).ToList(),
+            Records = records.Select(MapRecord).ToList()
+        };
+    }
+
+    // ═══ Plans ═══
+    public async Task<TreatmentPlanDto> UpsertPlanAsync(long patientId, TreatmentPlanDto dto, CancellationToken ct = default)
+    {
+        var id = string.IsNullOrWhiteSpace(dto.Id) ? $"plan_{Guid.NewGuid():N}" : dto.Id;
+        var entity = await _ctx.TreatmentPlans.FirstOrDefaultAsync(p => p.Id == id, ct);
+
+        if (entity == null)
+        {
+            entity = new TreatmentPlan { Id = id, PatientFolderId = patientId, CreatedAt = DateTime.UtcNow };
+            _ctx.TreatmentPlans.Add(entity);
+        }
+
+        entity.Title = dto.Title;
+        entity.Description = dto.Description;
+        entity.StartDate = dto.StartDate;
+        entity.EndDate = dto.EndDate;
+        entity.Status = string.IsNullOrWhiteSpace(dto.Status) ? "planned" : dto.Status;
+        entity.ToothNosJson = dto.ToothNos?.Count > 0 ? JsonSerializer.Serialize(dto.ToothNos, JsonOpts) : null;
+        entity.DoctorId = dto.DoctorId;
+        entity.Color = dto.Color;
+        entity.UpdatedAt = DateTime.UtcNow;
+
+        await _ctx.SaveChangesAsync(ct);
+        return MapPlan(entity);
+    }
+
+    public async Task DeletePlanAsync(string planId, CancellationToken ct = default)
+    {
+        var sessions = await _ctx.TreatmentSessions.Where(s => s.PlanId == planId).ToListAsync(ct);
+        if (sessions.Count > 0) _ctx.TreatmentSessions.RemoveRange(sessions);
+
+        var plan = await _ctx.TreatmentPlans.FirstOrDefaultAsync(p => p.Id == planId, ct);
+        if (plan != null) _ctx.TreatmentPlans.Remove(plan);
+
+        await _ctx.SaveChangesAsync(ct);
+    }
+
+    // ═══ Sessions ═══
+    public async Task<TreatmentSessionDto> UpsertSessionAsync(long patientId, TreatmentSessionDto dto, CancellationToken ct = default)
+    {
+        var id = string.IsNullOrWhiteSpace(dto.Id) ? $"sess_{Guid.NewGuid():N}" : dto.Id;
+        var entity = await _ctx.TreatmentSessions.FirstOrDefaultAsync(s => s.Id == id, ct);
+
+        if (entity == null)
+        {
+            entity = new TreatmentSession { Id = id, PatientFolderId = patientId, CreatedAt = DateTime.UtcNow };
+            _ctx.TreatmentSessions.Add(entity);
+        }
+
+        entity.PlanId = string.IsNullOrWhiteSpace(dto.PlanId) ? null : dto.PlanId;
+        entity.SessionNumber = dto.SessionNumber;
+        entity.Title = dto.Title;
+        entity.SessionDate = dto.SessionDate;
+        entity.SessionTime = dto.SessionTime;
+        entity.Status = string.IsNullOrWhiteSpace(dto.Status) ? "scheduled" : dto.Status;
+        entity.DoctorId = dto.DoctorId;
+        entity.AssistantId = dto.AssistantId;
+        entity.Note = dto.Note;
+        entity.DiscountType = dto.DiscountType;
+        entity.DiscountValue = dto.DiscountValue;
+        entity.DiscountReason = dto.DiscountReason;
+        entity.InsuranceType = dto.InsuranceType;
+        entity.InsuranceValue = dto.InsuranceValue;
+        entity.InsuranceName = dto.InsuranceName;
+        entity.UpdatedAt = DateTime.UtcNow;
+
+        await _ctx.SaveChangesAsync(ct);
+        return MapSession(entity);
+    }
+
+    public async Task DeleteSessionAsync(string sessionId, CancellationToken ct = default)
+    {
+        var sess = await _ctx.TreatmentSessions.FirstOrDefaultAsync(s => s.Id == sessionId, ct);
+        if (sess != null)
+        {
+            _ctx.TreatmentSessions.Remove(sess);
+            await _ctx.SaveChangesAsync(ct);
+        }
+    }
+
+    // ═══ Records ═══
+    public async Task<OdontogramRecordDto> UpsertRecordAsync(long patientId, OdontogramRecordDto dto, CancellationToken ct = default)
+    {
+        var id = string.IsNullOrWhiteSpace(dto.Id) ? $"rec_{Guid.NewGuid():N}" : dto.Id;
+        var entity = await _ctx.OdontogramRecords.FirstOrDefaultAsync(r => r.Id == id, ct);
+
+        if (entity == null)
+        {
+            entity = new OdontogramRecord { Id = id, PatientFolderId = patientId, CreatedAt = DateTime.UtcNow };
+            _ctx.OdontogramRecords.Add(entity);
+        }
+
+        entity.Kind = dto.Kind;
+        entity.ToothNo = dto.ToothNo;
+        entity.Date = dto.Date;
+        entity.Note = dto.Note;
+        entity.Operator = dto.Operator;
+        entity.GroupId = dto.GroupId;
+        entity.ItemId = dto.ItemId;
+        entity.ValueJson = dto.Value.HasValue ? dto.Value.Value.GetRawText() : null;
+        entity.TreatmentId = dto.TreatmentId;
+        entity.TreatmentLabel = dto.TreatmentLabel;
+        entity.Category = dto.Category;
+        entity.Surface = dto.Surface;
+        entity.Material = dto.Material;
+        entity.PlanLabel = dto.PlanLabel;
+        entity.ClinicalDx = dto.ClinicalDx;
+        entity.DxValue = dto.DxValue;
+        entity.Price = dto.Price;
+        entity.Status = dto.Status;
+        entity.PlanId = dto.PlanId;
+        entity.PlanTitle = dto.PlanTitle;
+        entity.SessionId = dto.SessionId;
+        entity.SessionDate = dto.SessionDate;
+        entity.SessionTime = dto.SessionTime;
+        entity.DoctorId = dto.DoctorId;
+        entity.AssistantId = dto.AssistantId;
+        entity.Time = dto.Time;
+        entity.DiscountType = dto.DiscountType;
+        entity.DiscountValue = dto.DiscountValue;
+        entity.DiscountReason = dto.DiscountReason;
+        entity.DiscountAmount = dto.DiscountAmount;
+        entity.InsuranceType = dto.InsuranceType;
+        entity.InsuranceValue = dto.InsuranceValue;
+        entity.InsuranceName = dto.InsuranceName;
+        entity.InsuranceAmount = dto.InsuranceAmount;
+        entity.PatientAmount = dto.PatientAmount;
+        entity.RadiographId = dto.RadiographId;
+
+        await _ctx.SaveChangesAsync(ct);
+        return MapRecord(entity);
+    }
+
+    public async Task DeleteRecordAsync(string recordId, CancellationToken ct = default)
+    {
+        var rec = await _ctx.OdontogramRecords.FirstOrDefaultAsync(r => r.Id == recordId, ct);
+        if (rec != null)
+        {
+            _ctx.OdontogramRecords.Remove(rec);
+            await _ctx.SaveChangesAsync(ct);
+        }
+    }
+
+    // ═══ Mappers ═══
+    private static TreatmentPlanDto MapPlan(TreatmentPlan p)
+    {
+        List<int> teeth = new();
+        if (!string.IsNullOrEmpty(p.ToothNosJson))
+        {
+            try { teeth = JsonSerializer.Deserialize<List<int>>(p.ToothNosJson, JsonOpts) ?? new(); } catch { }
+        }
+        return new TreatmentPlanDto
+        {
+            Id = p.Id,
+            PatientId = p.PatientFolderId.ToString(),
+            Title = p.Title,
+            Description = p.Description,
+            StartDate = p.StartDate,
+            EndDate = p.EndDate,
+            Status = p.Status,
+            ToothNos = teeth,
+            DoctorId = p.DoctorId,
+            Color = p.Color,
+            CreatedAt = new DateTimeOffset(p.CreatedAt).ToUnixTimeMilliseconds(),
+            UpdatedAt = new DateTimeOffset(p.UpdatedAt).ToUnixTimeMilliseconds()
+        };
+    }
+
+    private static TreatmentSessionDto MapSession(TreatmentSession s) => new()
+    {
+        Id = s.Id,
+        PatientId = s.PatientFolderId.ToString(),
+        PlanId = s.PlanId,
+        SessionNumber = s.SessionNumber,
+        Title = s.Title,
+        SessionDate = s.SessionDate,
+        SessionTime = s.SessionTime,
+        Status = s.Status,
+        DoctorId = s.DoctorId,
+        AssistantId = s.AssistantId,
+        Note = s.Note,
+        DiscountType = s.DiscountType,
+        DiscountValue = s.DiscountValue,
+        DiscountReason = s.DiscountReason,
+        InsuranceType = s.InsuranceType,
+        InsuranceValue = s.InsuranceValue,
+        InsuranceName = s.InsuranceName,
+        CreatedAt = new DateTimeOffset(s.CreatedAt).ToUnixTimeMilliseconds(),
+        UpdatedAt = new DateTimeOffset(s.UpdatedAt).ToUnixTimeMilliseconds()
+    };
+
+    private static OdontogramRecordDto MapRecord(OdontogramRecord r)
+    {
+        JsonElement? val = null;
+        if (!string.IsNullOrEmpty(r.ValueJson))
+        {
+            try { val = JsonDocument.Parse(r.ValueJson).RootElement.Clone(); } catch { }
+        }
+        return new OdontogramRecordDto
+        {
+            Id = r.Id,
+            Kind = r.Kind,
+            PatientId = r.PatientFolderId.ToString(),
+            ToothNo = r.ToothNo,
+            Date = r.Date,
+            Note = r.Note ?? "",
+            Operator = r.Operator,
+            CreatedAt = new DateTimeOffset(r.CreatedAt).ToUnixTimeMilliseconds(),
+            GroupId = r.GroupId,
+            ItemId = r.ItemId,
+            Value = val,
+            TreatmentId = r.TreatmentId,
+            TreatmentLabel = r.TreatmentLabel,
+            Category = r.Category,
+            Surface = r.Surface,
+            Material = r.Material,
+            PlanLabel = r.PlanLabel,
+            ClinicalDx = r.ClinicalDx,
+            DxValue = r.DxValue,
+            Price = r.Price,
+            Status = r.Status,
+            PlanId = r.PlanId,
+            PlanTitle = r.PlanTitle,
+            SessionId = r.SessionId,
+            SessionDate = r.SessionDate,
+            SessionTime = r.SessionTime,
+            DoctorId = r.DoctorId,
+            AssistantId = r.AssistantId,
+            Time = r.Time,
+            DiscountType = r.DiscountType,
+            DiscountValue = r.DiscountValue,
+            DiscountReason = r.DiscountReason,
+            DiscountAmount = r.DiscountAmount,
+            InsuranceType = r.InsuranceType,
+            InsuranceValue = r.InsuranceValue,
+            InsuranceName = r.InsuranceName,
+            InsuranceAmount = r.InsuranceAmount,
+            PatientAmount = r.PatientAmount,
+            RadiographId = r.RadiographId
+        };
+    }
+}

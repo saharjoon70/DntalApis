@@ -36,6 +36,9 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
 
     public virtual DbSet<ShiftDefinition> ShiftDefinitions { get; set; } = null!;
     public virtual DbSet<UserShiftRotation> UserShiftRotations { get; set; } = null!;
+    public virtual DbSet<TreatmentPlan> TreatmentPlans { get; set; } = null!;
+    public virtual DbSet<TreatmentSession> TreatmentSessions { get; set; } = null!;
+    public virtual DbSet<OdontogramRecord> OdontogramRecords { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -347,6 +350,114 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
                       .OnDelete(DeleteBehavior.Cascade);
             });
         });
+
+        // ═══ TreatmentPlan ═══
+        modelBuilder.Entity<TreatmentPlan>(entity =>
+        {
+            entity.ToTable("TreatmentPlans");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).HasMaxLength(64);
+            entity.Property(e => e.Title).HasMaxLength(200).IsRequired();
+            entity.Property(e => e.Description).HasMaxLength(1000);
+            entity.Property(e => e.StartDate).HasMaxLength(20);
+            entity.Property(e => e.EndDate).HasMaxLength(20);
+            entity.Property(e => e.Status).HasMaxLength(30);
+            entity.Property(e => e.DoctorId).HasMaxLength(64);
+            entity.Property(e => e.Color).HasMaxLength(30);
+            entity.HasIndex(e => e.PatientFolderId);
+
+            entity.HasOne(e => e.PatientFolder)
+                  .WithMany()
+                  .HasForeignKey(e => e.PatientFolderId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ═══ TreatmentSession ═══
+        modelBuilder.Entity<TreatmentSession>(entity =>
+        {
+            entity.ToTable("TreatmentSessions");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).HasMaxLength(64);
+            entity.Property(e => e.PlanId).HasMaxLength(64);
+            entity.Property(e => e.Title).HasMaxLength(200);
+            entity.Property(e => e.SessionDate).HasMaxLength(20);
+            entity.Property(e => e.SessionTime).HasMaxLength(10);
+            entity.Property(e => e.Status).HasMaxLength(30);
+            entity.Property(e => e.DoctorId).HasMaxLength(64);
+            entity.Property(e => e.AssistantId).HasMaxLength(64);
+            entity.Property(e => e.Note).HasMaxLength(2000);
+            entity.Property(e => e.DiscountType).HasMaxLength(20);
+            entity.Property(e => e.DiscountValue).HasPrecision(18, 2);
+            entity.Property(e => e.DiscountReason).HasMaxLength(200);
+            entity.Property(e => e.InsuranceType).HasMaxLength(20);
+            entity.Property(e => e.InsuranceValue).HasPrecision(18, 2);
+            entity.Property(e => e.InsuranceName).HasMaxLength(150);
+            entity.HasIndex(e => e.PatientFolderId);
+            entity.HasIndex(e => e.PlanId);
+
+            entity.HasOne(e => e.PatientFolder)
+                  .WithMany()
+                  .HasForeignKey(e => e.PatientFolderId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.Plan)
+                  .WithMany(p => p.Sessions)
+                  .HasForeignKey(e => e.PlanId)
+                  .OnDelete(DeleteBehavior.NoAction);
+        });
+
+        // ═══ OdontogramRecord ═══
+        modelBuilder.Entity<OdontogramRecord>(entity =>
+        {
+            entity.ToTable("OdontogramRecords");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).HasMaxLength(64);
+            entity.Property(e => e.Kind).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.Date).HasMaxLength(20);
+            entity.Property(e => e.Note).HasMaxLength(2000);
+            entity.Property(e => e.Operator).HasMaxLength(100);
+            entity.Property(e => e.GroupId).HasMaxLength(100);
+            entity.Property(e => e.ItemId).HasMaxLength(100);
+            entity.Property(e => e.TreatmentId).HasMaxLength(100);
+            entity.Property(e => e.TreatmentLabel).HasMaxLength(200);
+            entity.Property(e => e.Category).HasMaxLength(100);
+            entity.Property(e => e.Surface).HasMaxLength(50);
+            entity.Property(e => e.Material).HasMaxLength(100);
+            entity.Property(e => e.PlanLabel).HasMaxLength(200);
+            entity.Property(e => e.ClinicalDx).HasMaxLength(200);
+            entity.Property(e => e.DxValue).HasMaxLength(200);
+            entity.Property(e => e.Status).HasMaxLength(30);
+            entity.Property(e => e.PlanId).HasMaxLength(64);
+            entity.Property(e => e.PlanTitle).HasMaxLength(200);
+            entity.Property(e => e.SessionId).HasMaxLength(64);
+            entity.Property(e => e.SessionDate).HasMaxLength(20);
+            entity.Property(e => e.SessionTime).HasMaxLength(10);
+            entity.Property(e => e.DoctorId).HasMaxLength(64);
+            entity.Property(e => e.AssistantId).HasMaxLength(64);
+            entity.Property(e => e.Time).HasMaxLength(10);
+            entity.Property(e => e.DiscountType).HasMaxLength(20);
+            entity.Property(e => e.DiscountReason).HasMaxLength(200);
+            entity.Property(e => e.InsuranceType).HasMaxLength(20);
+            entity.Property(e => e.InsuranceName).HasMaxLength(150);
+            entity.Property(e => e.RadiographId).HasMaxLength(64);
+
+            entity.Property(e => e.Price).HasPrecision(18, 2);
+            entity.Property(e => e.DiscountValue).HasPrecision(18, 2);
+            entity.Property(e => e.DiscountAmount).HasPrecision(18, 2);
+            entity.Property(e => e.InsuranceValue).HasPrecision(18, 2);
+            entity.Property(e => e.InsuranceAmount).HasPrecision(18, 2);
+            entity.Property(e => e.PatientAmount).HasPrecision(18, 2);
+
+            entity.HasIndex(e => new { e.PatientFolderId, e.ToothNo });
+            entity.HasIndex(e => e.SessionId);
+            entity.HasIndex(e => e.PlanId);
+
+            entity.HasOne(e => e.PatientFolder)
+                  .WithMany()
+                  .HasForeignKey(e => e.PatientFolderId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
 
         OnModelCreatingPartial(modelBuilder);
     }
