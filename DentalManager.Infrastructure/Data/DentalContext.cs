@@ -39,6 +39,12 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
     public virtual DbSet<TreatmentPlan> TreatmentPlans { get; set; } = null!;
     public virtual DbSet<TreatmentSession> TreatmentSessions { get; set; } = null!;
     public virtual DbSet<OdontogramRecord> OdontogramRecords { get; set; } = null!;
+    public virtual DbSet<PatientInvoice> PatientInvoices { get; set; } = null!;
+    public virtual DbSet<PatientInvoiceItem> PatientInvoiceItems { get; set; } = null!;
+    public virtual DbSet<PatientPayment> PatientPayments { get; set; } = null!;
+    public virtual DbSet<PatientCheque> PatientCheques { get; set; } = null!;
+    public virtual DbSet<PatientInstallment> PatientInstallments { get; set; } = null!;
+    public virtual DbSet<ClinicPaymentAccount> ClinicPaymentAccounts { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -458,6 +464,143 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
                   .OnDelete(DeleteBehavior.Cascade);
         });
 
+        // ═══ ClinicPaymentAccount ═══
+        // ═══ PatientInvoice ═══
+        modelBuilder.Entity<PatientInvoice>(entity =>
+        {
+            entity.ToTable("PatientInvoices");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.InvoiceNumber).HasMaxLength(50).IsRequired();
+            entity.HasIndex(e => e.InvoiceNumber).IsUnique();
+            entity.Property(e => e.InvoiceKey).HasMaxLength(64).IsRequired();
+            entity.Property(e => e.SessionId).HasMaxLength(64);
+            entity.Property(e => e.Title).HasMaxLength(250).IsRequired();
+            entity.Property(e => e.InvoiceDate).HasMaxLength(20);
+            entity.Property(e => e.InvoiceTime).HasMaxLength(10);
+            entity.Property(e => e.Status).HasMaxLength(20).IsRequired();
+
+            entity.Property(e => e.SubTotal).HasPrecision(18, 2);
+            entity.Property(e => e.DiscountAmount).HasPrecision(18, 2);
+            entity.Property(e => e.InsuranceAmount).HasPrecision(18, 2);
+            entity.Property(e => e.TotalAmount).HasPrecision(18, 2);
+            entity.Property(e => e.PaidAmount).HasPrecision(18, 2);
+            entity.Property(e => e.RemainingAmount).HasPrecision(18, 2);
+
+            entity.HasIndex(e => new { e.PatientFolderId, e.InvoiceKey }).IsUnique();
+
+            entity.HasOne(e => e.PatientFolder)
+                  .WithMany()
+                  .HasForeignKey(e => e.PatientFolderId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ═══ PatientInvoiceItem ═══
+        modelBuilder.Entity<PatientInvoiceItem>(entity =>
+        {
+            entity.ToTable("PatientInvoiceItems");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.OdontogramRecordId).HasMaxLength(64).IsRequired();
+            entity.Property(e => e.Title).HasMaxLength(250).IsRequired();
+            entity.Property(e => e.Status).HasMaxLength(30);
+
+            entity.Property(e => e.BasePrice).HasPrecision(18, 2);
+            entity.Property(e => e.DiscountAmount).HasPrecision(18, 2);
+            entity.Property(e => e.InsuranceAmount).HasPrecision(18, 2);
+            entity.Property(e => e.FinalAmount).HasPrecision(18, 2);
+
+            entity.HasIndex(e => e.PatientInvoiceId);
+
+            entity.HasOne(e => e.PatientInvoice)
+                  .WithMany(i => i.Items)
+                  .HasForeignKey(e => e.PatientInvoiceId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ═══ ClinicPaymentAccount ═══
+        modelBuilder.Entity<ClinicPaymentAccount>(entity =>
+        {
+            entity.ToTable("ClinicPaymentAccounts");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Number).HasMaxLength(50).IsRequired();
+            entity.Property(e => e.Bank).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.Owner).HasMaxLength(150).IsRequired();
+            entity.Property(e => e.Type).HasMaxLength(20).IsRequired();
+            entity.HasIndex(e => new { e.Type, e.IsActive });
+        });
+
+        // ═══ PatientPayment ═══
+        modelBuilder.Entity<PatientPayment>(entity =>
+        {
+            entity.ToTable("PatientPayments");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Date).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.Time).HasMaxLength(10).IsRequired();
+            entity.Property(e => e.Amount).HasPrecision(18, 2);
+            entity.Property(e => e.Method).HasMaxLength(30).IsRequired();
+            entity.Property(e => e.Treatment).HasMaxLength(250);
+            entity.Property(e => e.Invoice).HasMaxLength(50);
+            entity.Property(e => e.SessionId).HasMaxLength(64);
+            entity.Property(e => e.Note).HasMaxLength(1000);
+            entity.Property(e => e.Discount).HasPrecision(18, 2);
+            entity.Property(e => e.DiscountReason).HasMaxLength(200);
+            entity.Property(e => e.AccountTitleSnapshot).HasMaxLength(250);
+            entity.Property(e => e.RefundTo).HasMaxLength(150);
+
+            entity.HasIndex(e => e.PatientFolderId);
+            entity.HasIndex(e => e.SessionId);
+            entity.HasIndex(e => e.CreatedAt);
+
+            entity.HasOne(e => e.PatientFolder)
+                  .WithMany()
+                  .HasForeignKey(e => e.PatientFolderId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.Account)
+                  .WithMany()
+                  .HasForeignKey(e => e.AccountId)
+                  .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // ═══ PatientCheque ═══
+        modelBuilder.Entity<PatientCheque>(entity =>
+        {
+            entity.ToTable("PatientCheques");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Number).HasMaxLength(50).IsRequired();
+            entity.Property(e => e.Bank).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.Amount).HasPrecision(18, 2);
+            entity.Property(e => e.DueDate).HasMaxLength(20);
+            entity.Property(e => e.Status).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.Note).HasMaxLength(1000);
+
+            entity.HasIndex(e => e.PatientFolderId);
+            entity.HasIndex(e => e.Status);
+
+            entity.HasOne(e => e.PatientFolder)
+                  .WithMany()
+                  .HasForeignKey(e => e.PatientFolderId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ═══ PatientInstallment ═══
+        modelBuilder.Entity<PatientInstallment>(entity =>
+        {
+            entity.ToTable("PatientInstallments");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.PlanId).HasMaxLength(64).IsRequired();
+            entity.Property(e => e.Treatment).HasMaxLength(250);
+            entity.Property(e => e.Amount).HasPrecision(18, 2);
+            entity.Property(e => e.DueDate).HasMaxLength(20);
+            entity.Property(e => e.Status).HasMaxLength(20).IsRequired();
+
+            entity.HasIndex(e => e.PatientFolderId);
+            entity.HasIndex(e => e.PlanId);
+
+            entity.HasOne(e => e.PatientFolder)
+                  .WithMany()
+                  .HasForeignKey(e => e.PatientFolderId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
 
         OnModelCreatingPartial(modelBuilder);
     }

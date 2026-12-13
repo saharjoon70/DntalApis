@@ -22,6 +22,7 @@ public static class ServiceRegistration
         services.AddScoped<IAppointmentService, AppointmentService>();
         services.AddScoped<IShiftService, ShiftService>();
         services.AddScoped<IOdontogramService, OdontogramService>();
+        services.AddScoped<IPaymentService, PaymentService>();
         // ========== Repository ها ==========
 
 

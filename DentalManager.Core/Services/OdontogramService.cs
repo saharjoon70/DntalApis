@@ -9,10 +9,16 @@ namespace DentalManager.Core.Services;
 
 public class OdontogramService : IOdontogramService
 {
-    private readonly DentalContext _ctx;
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
 
-    public OdontogramService(DentalContext ctx) => _ctx = ctx;
+    private readonly DentalContext _ctx;
+    private readonly IPaymentService _paymentService;
+
+    public OdontogramService(DentalContext ctx, IPaymentService paymentService)
+    {
+        _ctx = ctx;
+        _paymentService = paymentService;
+    }
 
     public async Task<PatientChartBundleDto> GetPatientBundleAsync(long patientId, CancellationToken ct = default)
     {
@@ -71,12 +77,17 @@ public class OdontogramService : IOdontogramService
     public async Task DeletePlanAsync(string planId, CancellationToken ct = default)
     {
         var sessions = await _ctx.TreatmentSessions.Where(s => s.PlanId == planId).ToListAsync(ct);
-        if (sessions.Count > 0) _ctx.TreatmentSessions.RemoveRange(sessions);
-
         var plan = await _ctx.TreatmentPlans.FirstOrDefaultAsync(p => p.Id == planId, ct);
+
+        long? patientId = plan?.PatientFolderId ?? sessions.FirstOrDefault()?.PatientFolderId;
+
+        if (sessions.Count > 0) _ctx.TreatmentSessions.RemoveRange(sessions);
         if (plan != null) _ctx.TreatmentPlans.Remove(plan);
 
         await _ctx.SaveChangesAsync(ct);
+
+        if (patientId.HasValue)
+            await _paymentService.SyncPatientInvoicesAsync(patientId.Value, ct);
     }
 
     // ═══ Sessions ═══
@@ -109,6 +120,7 @@ public class OdontogramService : IOdontogramService
         entity.UpdatedAt = DateTime.UtcNow;
 
         await _ctx.SaveChangesAsync(ct);
+        await _paymentService.SyncPatientInvoicesAsync(patientId, ct);
         return MapSession(entity);
     }
 
@@ -117,8 +129,10 @@ public class OdontogramService : IOdontogramService
         var sess = await _ctx.TreatmentSessions.FirstOrDefaultAsync(s => s.Id == sessionId, ct);
         if (sess != null)
         {
+            var patientId = sess.PatientFolderId;
             _ctx.TreatmentSessions.Remove(sess);
             await _ctx.SaveChangesAsync(ct);
+            await _paymentService.SyncPatientInvoicesAsync(patientId, ct);
         }
     }
 
@@ -172,6 +186,7 @@ public class OdontogramService : IOdontogramService
         entity.RadiographId = dto.RadiographId;
 
         await _ctx.SaveChangesAsync(ct);
+        await _paymentService.SyncPatientInvoicesAsync(patientId, ct);
         return MapRecord(entity);
     }
 
@@ -180,8 +195,10 @@ public class OdontogramService : IOdontogramService
         var rec = await _ctx.OdontogramRecords.FirstOrDefaultAsync(r => r.Id == recordId, ct);
         if (rec != null)
         {
+            var patientId = rec.PatientFolderId;
             _ctx.OdontogramRecords.Remove(rec);
             await _ctx.SaveChangesAsync(ct);
+            await _paymentService.SyncPatientInvoicesAsync(patientId, ct);
         }
     }
 
