@@ -32,6 +32,7 @@ public class TreatmentSession
     public string? DoctorId { get; set; }
     public string? AssistantId { get; set; }
     public string? Note { get; set; }
+    public int? AppointmentId { get; set; }
 
     public string? DiscountType { get; set; }       // percent | amount
     public decimal? DiscountValue { get; set; }

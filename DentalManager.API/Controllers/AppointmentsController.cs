@@ -91,4 +91,21 @@ public class AppointmentsController : ControllerBase
             return NotFound();
         }
     }
+    [HttpPost("{id:int}/check-in")]
+    public async Task<ActionResult<AppointmentDto>> CheckIn(int id, CancellationToken ct)
+    {
+        try
+        {
+            var updated = await _service.CheckInAsync(id, ct);
+            return Ok(updated);
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound(new { message = "نوبت مورد نظر یافت نشد." });
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new { message = ex.InnerException?.Message ?? ex.Message });
+        }
+    }
 }

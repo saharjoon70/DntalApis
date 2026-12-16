@@ -15,6 +15,7 @@ public class Appointment
     public string? VisitType { get; set; }                // عنوان درمان / خدمت
     public string? Notes { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public string? TreatmentSessionId { get; set; }
 
     // ===== فیلدهای تکمیلی تقویم و مدیریت نوبت =====
     public string? Date { get; set; }                     // تاریخ شمسی yyyy-MM-dd

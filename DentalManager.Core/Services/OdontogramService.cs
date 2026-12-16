@@ -40,10 +40,23 @@ public class OdontogramService : IOdontogramService
             .OrderBy(r => r.CreatedAt)
             .ToListAsync(ct);
 
+        var doneSessionIds = records
+            .Where(r => r.Kind == "treatment" && r.Status == "done" && !string.IsNullOrWhiteSpace(r.SessionId))
+            .Select(r => r.SessionId!)
+            .ToHashSet();
+
+        var sessionDtos = sessions.Select(s =>
+        {
+            var dto = MapSession(s);
+            if (dto.Status == "scheduled" && doneSessionIds.Contains(dto.Id))
+                dto.Status = "done";
+            return dto;
+        }).ToList();
+
         return new PatientChartBundleDto
         {
             Plans = plans.Select(MapPlan).ToList(),
-            Sessions = sessions.Select(MapSession).ToList(),
+            Sessions = sessionDtos,
             Records = records.Select(MapRecord).ToList()
         };
     }
@@ -103,6 +116,7 @@ public class OdontogramService : IOdontogramService
         }
 
         entity.PlanId = string.IsNullOrWhiteSpace(dto.PlanId) ? null : dto.PlanId;
+        entity.AppointmentId = dto.AppointmentId ?? entity.AppointmentId;
         entity.SessionNumber = dto.SessionNumber;
         entity.Title = dto.Title;
         entity.SessionDate = dto.SessionDate;
@@ -118,6 +132,24 @@ public class OdontogramService : IOdontogramService
         entity.InsuranceValue = dto.InsuranceValue;
         entity.InsuranceName = dto.InsuranceName;
         entity.UpdatedAt = DateTime.UtcNow;
+
+        if (entity.AppointmentId.HasValue)
+        {
+            var appt = await _ctx.Appointments
+                .FirstOrDefaultAsync(a => a.Id == entity.AppointmentId.Value, ct);
+
+            if (appt != null)
+            {
+                appt.TreatmentSessionId = entity.Id;
+                if (entity.Status == "done" &&
+                    (appt.Status == AppointmentStatus.Scheduled || appt.Status == AppointmentStatus.Moved))
+                {
+                    appt.Status = AppointmentStatus.Completed;
+                    appt.CompletedNote ??= "مراجعه و ثبت درمان";
+                }
+                appt.UpdatedAt = DateTime.UtcNow;
+            }
+        }
 
         await _ctx.SaveChangesAsync(ct);
         await _paymentService.SyncPatientInvoicesAsync(patientId, ct);
@@ -185,6 +217,42 @@ public class OdontogramService : IOdontogramService
         entity.PatientAmount = dto.PatientAmount;
         entity.RadiographId = dto.RadiographId;
 
+        if (entity.Kind == "treatment"
+            && entity.Status == "done"
+            && !string.IsNullOrWhiteSpace(entity.SessionId))
+        {
+            var session = await _ctx.TreatmentSessions
+                .FirstOrDefaultAsync(s => s.Id == entity.SessionId, ct);
+
+            if (session != null)
+            {
+                if (session.Status == "scheduled")
+                {
+                    session.Status = "done";
+                    if (!string.IsNullOrWhiteSpace(dto.Date))
+                        session.SessionDate = dto.Date;
+                    if (!string.IsNullOrWhiteSpace(dto.Time))
+                        session.SessionTime = dto.Time;
+                    else if (!string.IsNullOrWhiteSpace(dto.SessionTime))
+                        session.SessionTime = dto.SessionTime;
+                    session.UpdatedAt = DateTime.UtcNow;
+                }
+
+                if (session.AppointmentId.HasValue)
+                {
+                    var appt = await _ctx.Appointments
+                        .FirstOrDefaultAsync(a => a.Id == session.AppointmentId.Value, ct);
+                    if (appt != null &&
+                        (appt.Status == AppointmentStatus.Scheduled || appt.Status == AppointmentStatus.Moved))
+                    {
+                        appt.Status = AppointmentStatus.Completed;
+                        appt.CompletedNote ??= "مراجعه و ثبت درمان";
+                        appt.UpdatedAt = DateTime.UtcNow;
+                    }
+                }
+            }
+        }
+
         await _ctx.SaveChangesAsync(ct);
         await _paymentService.SyncPatientInvoicesAsync(patientId, ct);
         return MapRecord(entity);
@@ -232,6 +300,7 @@ public class OdontogramService : IOdontogramService
         Id = s.Id,
         PatientId = s.PatientFolderId.ToString(),
         PlanId = s.PlanId,
+        AppointmentId = s.AppointmentId,
         SessionNumber = s.SessionNumber,
         Title = s.Title,
         SessionDate = s.SessionDate,

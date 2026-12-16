@@ -10,4 +10,5 @@ public interface IAppointmentService
     Task<AppointmentDto> UpdateAsync(int id, AppointmentUpdateDto dto, CancellationToken ct = default);
     Task<AppointmentDto> ChangeStatusAsync(int id, AppointmentStatusChangeDto dto, CancellationToken ct = default);
     Task DeleteAsync(int id, CancellationToken ct = default);
+    Task<AppointmentDto> CheckInAsync(int id, CancellationToken ct = default);
 }

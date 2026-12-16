@@ -601,6 +601,15 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
                   .HasForeignKey(e => e.PatientFolderId)
                   .OnDelete(DeleteBehavior.Cascade);
         });
+        modelBuilder.Entity<Appointment>(entity =>
+        {
+            entity.Property(e => e.TreatmentSessionId).HasMaxLength(64);
+        });
+
+        modelBuilder.Entity<TreatmentSession>(entity =>
+        {
+            entity.HasIndex(e => e.AppointmentId);
+        });
 
         OnModelCreatingPartial(modelBuilder);
     }

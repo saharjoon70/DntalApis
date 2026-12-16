@@ -282,6 +282,10 @@ namespace DentalManager.Infrastructure.Migrations
                     b.Property<string>("TreatmentPlanTitle")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("TreatmentSessionId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
 
@@ -1603,6 +1607,9 @@ namespace DentalManager.Infrastructure.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
+                    b.Property<int?>("AppointmentId")
+                        .HasColumnType("int");
+
                     b.Property<string>("AssistantId")
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
@@ -1675,6 +1682,8 @@ namespace DentalManager.Infrastructure.Migrations
                         .HasColumnType("datetime2");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AppointmentId");
 
                     b.HasIndex("PatientFolderId");
 

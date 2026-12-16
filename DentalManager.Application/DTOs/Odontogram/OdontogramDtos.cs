@@ -28,6 +28,7 @@ public class TreatmentPlanDto
 public class TreatmentSessionDto
 {
     public string Id { get; set; } = "";
+    public int? AppointmentId { get; set; }
     public string PatientId { get; set; } = "";
     public string? PlanId { get; set; }
     public int SessionNumber { get; set; }

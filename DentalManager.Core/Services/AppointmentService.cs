@@ -144,6 +144,18 @@ public class AppointmentService : IAppointmentService
         return await GetByIdAsync(a.Id, ct) ?? Map(a);
     }
 
+    public async Task<AppointmentDto> CheckInAsync(int id, CancellationToken ct = default)
+    {
+        var a = await _ctx.Appointments.FirstOrDefaultAsync(x => x.Id == id, ct)
+            ?? throw new KeyNotFoundException($"Appointment {id} not found");
+
+        await EnsureSessionForAppointmentAsync(a, sessionStatus: "scheduled", ct);
+        a.UpdatedAt = DateTime.UtcNow;
+        await _ctx.SaveChangesAsync(ct);
+
+        return await GetByIdAsync(a.Id, ct) ?? Map(a);
+    }
+
     public async Task<AppointmentDto> ChangeStatusAsync(int id, AppointmentStatusChangeDto dto, CancellationToken ct = default)
     {
         var a = await _ctx.Appointments.FirstOrDefaultAsync(x => x.Id == id, ct)
@@ -155,6 +167,7 @@ public class AppointmentService : IAppointmentService
             case "completed":
                 a.Status = AppointmentStatus.Completed;
                 a.CompletedNote = dto.CompletedNote ?? "مراجعه شده";
+                await EnsureSessionForAppointmentAsync(a, sessionStatus: "scheduled", ct);
                 break;
 
             case "cancelled":
@@ -207,6 +220,59 @@ public class AppointmentService : IAppointmentService
             ?? throw new KeyNotFoundException();
         _ctx.Appointments.Remove(a);
         await _ctx.SaveChangesAsync(ct);
+    }
+
+    private async Task<TreatmentSession> EnsureSessionForAppointmentAsync(
+        Appointment a,
+        string sessionStatus,
+        CancellationToken ct)
+    {
+        if (!string.IsNullOrWhiteSpace(a.TreatmentSessionId))
+        {
+            var existing = await _ctx.TreatmentSessions
+                .FirstOrDefaultAsync(s => s.Id == a.TreatmentSessionId, ct);
+            if (existing != null)
+            {
+                existing.AppointmentId = a.Id;
+                return existing;
+            }
+        }
+
+        var byAppt = await _ctx.TreatmentSessions
+            .FirstOrDefaultAsync(s => s.AppointmentId == a.Id, ct);
+        if (byAppt != null)
+        {
+            a.TreatmentSessionId = byAppt.Id;
+            return byAppt;
+        }
+
+        var maxNum = await _ctx.TreatmentSessions
+            .Where(s => s.PatientFolderId == a.PatientFolderId)
+            .Select(s => (int?)s.SessionNumber)
+            .MaxAsync(ct) ?? 0;
+
+        var nextNum = a.SessionNumber ?? (maxNum + 1);
+        var mapped = Map(a);
+
+        var session = new TreatmentSession
+        {
+            Id = $"sess_{Guid.NewGuid():N}",
+            PatientFolderId = a.PatientFolderId,
+            AppointmentId = a.Id,
+            SessionNumber = nextNum,
+            Title = !string.IsNullOrWhiteSpace(a.VisitType) ? a.VisitType! : $"جلسه {nextNum}",
+            SessionDate = DateTime.Now.ToString("yyyy-MM-dd"),
+            SessionTime = DateTime.Now.ToString("HH:mm"),
+            Status = sessionStatus,
+            DoctorId = a.DoctorId.ToString(),
+            Note = a.Notes,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        };
+
+        _ctx.TreatmentSessions.Add(session);
+        a.TreatmentSessionId = session.Id;
+        return session;
     }
 
     private static AppointmentDto Map(Appointment a)
@@ -264,6 +330,7 @@ public class AppointmentService : IAppointmentService
             CompletedNote = a.CompletedNote,
             MovedFrom = a.MovedFrom,
             MovedTo = a.MovedTo,
+            TreatmentSessionId = a.TreatmentSessionId,
             CreatedAt = a.CreatedAt,
             UpdatedAt = a.UpdatedAt ?? a.CreatedAt
         };

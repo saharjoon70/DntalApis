@@ -3,6 +3,7 @@
 public class AppointmentDto
 {
     public int Id { get; set; }
+    public string? TreatmentSessionId { get; set; }
     public long PatientId { get; set; } // همان PatientFolderId
     public string PatientName { get; set; } = "";
     public string PatientPhone { get; set; } = "";
