@@ -45,6 +45,7 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
     public virtual DbSet<PatientCheque> PatientCheques { get; set; } = null!;
     public virtual DbSet<PatientInstallment> PatientInstallments { get; set; } = null!;
     public virtual DbSet<ClinicPaymentAccount> ClinicPaymentAccounts { get; set; } = null!;
+    public virtual DbSet<PatientNote> PatientNotes => Set<PatientNote>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -610,7 +611,19 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
         {
             entity.HasIndex(e => e.AppointmentId);
         });
+        modelBuilder.Entity<PatientNote>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Author).HasMaxLength(150).IsRequired();
+            entity.Property(e => e.Content).HasMaxLength(2000).IsRequired();
+            entity.Property(e => e.Priority).HasMaxLength(20).IsRequired().HasDefaultValue("medium");
+            entity.HasIndex(e => new { e.PatientFolderId, e.CreatedAt });
 
+            entity.HasOne(e => e.PatientFolder)
+                .WithMany()
+                .HasForeignKey(e => e.PatientFolderId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
         OnModelCreatingPartial(modelBuilder);
     }
 

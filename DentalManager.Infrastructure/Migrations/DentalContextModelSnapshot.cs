@@ -1137,6 +1137,47 @@ namespace DentalManager.Infrastructure.Migrations
                     b.ToTable("PatientInvoiceItems", (string)null);
                 });
 
+            modelBuilder.Entity("DentalManager.Domain.Entities.PatientNote", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Author")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<long>("PatientFolderId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Priority")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("medium");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PatientFolderId", "CreatedAt");
+
+                    b.ToTable("PatientNotes");
+                });
+
             modelBuilder.Entity("DentalManager.Domain.Entities.PatientPayment", b =>
                 {
                     b.Property<long>("Id")
@@ -2035,6 +2076,17 @@ namespace DentalManager.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("PatientInvoice");
+                });
+
+            modelBuilder.Entity("DentalManager.Domain.Entities.PatientNote", b =>
+                {
+                    b.HasOne("DentalManager.Domain.Entities.PatientFolder", "PatientFolder")
+                        .WithMany()
+                        .HasForeignKey("PatientFolderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("PatientFolder");
                 });
 
             modelBuilder.Entity("DentalManager.Domain.Entities.PatientPayment", b =>
