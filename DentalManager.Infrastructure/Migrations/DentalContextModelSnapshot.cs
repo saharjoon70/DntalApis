@@ -443,6 +443,237 @@ namespace DentalManager.Infrastructure.Migrations
                     b.ToTable("Contracts");
                 });
 
+            modelBuilder.Entity("DentalManager.Domain.Entities.DiscountPreset", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasDefaultValue("#0ea5b7");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("percent");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("Value")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsActive", "SortOrder");
+
+                    b.ToTable("DiscountPresets");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Color = "#ec4899",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            SortOrder = 1,
+                            Title = "تخفیف روز دختر",
+                            Type = "percent",
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = 10m
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Color = "#db2777",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            SortOrder = 2,
+                            Title = "تخفیف روز زن",
+                            Type = "percent",
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = 15m
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Color = "#2563eb",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            SortOrder = 3,
+                            Title = "تخفیف روز مرد",
+                            Type = "percent",
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = 15m
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Color = "#e11d48",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            SortOrder = 4,
+                            Title = "تخفیف روز مادر",
+                            Type = "percent",
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = 20m
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Color = "#0284c7",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            SortOrder = 5,
+                            Title = "تخفیف روز پدر",
+                            Type = "percent",
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = 20m
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Color = "#16a34a",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            SortOrder = 6,
+                            Title = "تخفیف نوروز",
+                            Type = "percent",
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = 15m
+                        },
+                        new
+                        {
+                            Id = 7,
+                            Color = "#dc2626",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            SortOrder = 7,
+                            Title = "تخفیف یلدا",
+                            Type = "percent",
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = 10m
+                        },
+                        new
+                        {
+                            Id = 8,
+                            Color = "#0d9488",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            SortOrder = 8,
+                            Title = "تخفیف ماه رمضان",
+                            Type = "percent",
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = 10m
+                        },
+                        new
+                        {
+                            Id = 9,
+                            Color = "#f59e0b",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            SortOrder = 9,
+                            Title = "تخفیف دانش‌آموزی",
+                            Type = "percent",
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = 10m
+                        },
+                        new
+                        {
+                            Id = 10,
+                            Color = "#6366f1",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            SortOrder = 10,
+                            Title = "تخفیف دانشجویی",
+                            Type = "percent",
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = 10m
+                        },
+                        new
+                        {
+                            Id = 11,
+                            Color = "#8b5cf6",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            SortOrder = 11,
+                            Title = "تخفیف سالمندان",
+                            Type = "percent",
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = 15m
+                        },
+                        new
+                        {
+                            Id = 12,
+                            Color = "#0ea5b7",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            SortOrder = 12,
+                            Title = "تخفیف معرفی دوستان",
+                            Type = "percent",
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = 10m
+                        },
+                        new
+                        {
+                            Id = 13,
+                            Color = "#059669",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            SortOrder = 13,
+                            Title = "تخفیف وفاداری",
+                            Type = "percent",
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = 15m
+                        },
+                        new
+                        {
+                            Id = 14,
+                            Color = "#ea580c",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            SortOrder = 14,
+                            Title = "تخفیف جشنواره",
+                            Type = "percent",
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = 20m
+                        },
+                        new
+                        {
+                            Id = 15,
+                            Color = "#475569",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            SortOrder = 15,
+                            Title = "تخفیف سازمانی",
+                            Type = "percent",
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Value = 15m
+                        });
+                });
+
             modelBuilder.Entity("DentalManager.Domain.Entities.Doctor", b =>
                 {
                     b.Property<long>("Id")

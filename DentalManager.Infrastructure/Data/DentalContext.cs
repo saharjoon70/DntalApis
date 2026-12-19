@@ -46,6 +46,7 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
     public virtual DbSet<PatientInstallment> PatientInstallments { get; set; } = null!;
     public virtual DbSet<ClinicPaymentAccount> ClinicPaymentAccounts { get; set; } = null!;
     public virtual DbSet<PatientNote> PatientNotes => Set<PatientNote>();
+    public virtual DbSet<DiscountPreset> DiscountPresets => Set<DiscountPreset>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -624,6 +625,37 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
                 .HasForeignKey(e => e.PatientFolderId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
+
+        var discountSeedDate = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        modelBuilder.Entity<DiscountPreset>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Title).HasMaxLength(150).IsRequired();
+            entity.Property(e => e.Type).HasMaxLength(20).IsRequired().HasDefaultValue("percent");
+            entity.Property(e => e.Value).HasColumnType("decimal(18,2)");
+            entity.Property(e => e.Color).HasMaxLength(30).HasDefaultValue("#0ea5b7");
+            entity.HasIndex(e => new { e.IsActive, e.SortOrder });
+
+            // مقادیر اولیه پیشنهادی — قابل تغییر در دیتابیس یا پنل تنظیمات
+            entity.HasData(
+                new DiscountPreset { Id = 1, Title = "تخفیف روز دختر", Type = "percent", Value = 10m, Color = "#ec4899", IsActive = true, SortOrder = 1, CreatedAt = discountSeedDate, UpdatedAt = discountSeedDate },
+                new DiscountPreset { Id = 2, Title = "تخفیف روز زن", Type = "percent", Value = 15m, Color = "#db2777", IsActive = true, SortOrder = 2, CreatedAt = discountSeedDate, UpdatedAt = discountSeedDate },
+                new DiscountPreset { Id = 3, Title = "تخفیف روز مرد", Type = "percent", Value = 15m, Color = "#2563eb", IsActive = true, SortOrder = 3, CreatedAt = discountSeedDate, UpdatedAt = discountSeedDate },
+                new DiscountPreset { Id = 4, Title = "تخفیف روز مادر", Type = "percent", Value = 20m, Color = "#e11d48", IsActive = true, SortOrder = 4, CreatedAt = discountSeedDate, UpdatedAt = discountSeedDate },
+                new DiscountPreset { Id = 5, Title = "تخفیف روز پدر", Type = "percent", Value = 20m, Color = "#0284c7", IsActive = true, SortOrder = 5, CreatedAt = discountSeedDate, UpdatedAt = discountSeedDate },
+                new DiscountPreset { Id = 6, Title = "تخفیف نوروز", Type = "percent", Value = 15m, Color = "#16a34a", IsActive = true, SortOrder = 6, CreatedAt = discountSeedDate, UpdatedAt = discountSeedDate },
+                new DiscountPreset { Id = 7, Title = "تخفیف یلدا", Type = "percent", Value = 10m, Color = "#dc2626", IsActive = true, SortOrder = 7, CreatedAt = discountSeedDate, UpdatedAt = discountSeedDate },
+                new DiscountPreset { Id = 8, Title = "تخفیف ماه رمضان", Type = "percent", Value = 10m, Color = "#0d9488", IsActive = true, SortOrder = 8, CreatedAt = discountSeedDate, UpdatedAt = discountSeedDate },
+                new DiscountPreset { Id = 9, Title = "تخفیف دانش‌آموزی", Type = "percent", Value = 10m, Color = "#f59e0b", IsActive = true, SortOrder = 9, CreatedAt = discountSeedDate, UpdatedAt = discountSeedDate },
+                new DiscountPreset { Id = 10, Title = "تخفیف دانشجویی", Type = "percent", Value = 10m, Color = "#6366f1", IsActive = true, SortOrder = 10, CreatedAt = discountSeedDate, UpdatedAt = discountSeedDate },
+                new DiscountPreset { Id = 11, Title = "تخفیف سالمندان", Type = "percent", Value = 15m, Color = "#8b5cf6", IsActive = true, SortOrder = 11, CreatedAt = discountSeedDate, UpdatedAt = discountSeedDate },
+                new DiscountPreset { Id = 12, Title = "تخفیف معرفی دوستان", Type = "percent", Value = 10m, Color = "#0ea5b7", IsActive = true, SortOrder = 12, CreatedAt = discountSeedDate, UpdatedAt = discountSeedDate },
+                new DiscountPreset { Id = 13, Title = "تخفیف وفاداری", Type = "percent", Value = 15m, Color = "#059669", IsActive = true, SortOrder = 13, CreatedAt = discountSeedDate, UpdatedAt = discountSeedDate },
+                new DiscountPreset { Id = 14, Title = "تخفیف جشنواره", Type = "percent", Value = 20m, Color = "#ea580c", IsActive = true, SortOrder = 14, CreatedAt = discountSeedDate, UpdatedAt = discountSeedDate },
+                new DiscountPreset { Id = 15, Title = "تخفیف سازمانی", Type = "percent", Value = 15m, Color = "#475569", IsActive = true, SortOrder = 15, CreatedAt = discountSeedDate, UpdatedAt = discountSeedDate }
+            );
+        });
+
         OnModelCreatingPartial(modelBuilder);
     }
 
