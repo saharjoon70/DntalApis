@@ -15,22 +15,40 @@ public class PaymentAccountsController : ControllerBase
     public PaymentAccountsController(IPaymentService service) => _service = service;
 
     [HttpGet]
-    public async Task<ActionResult<List<ClinicPaymentAccountDto>>> GetAll(CancellationToken ct)
+    public async Task<ActionResult<List<ClinicPaymentAccountDto>>> GetAccounts(CancellationToken ct)
         => Ok(await _service.GetAccountsAsync(ct));
 
     [HttpPost]
-    public async Task<ActionResult<ClinicPaymentAccountDto>> Create([FromBody] CreateClinicPaymentAccountDto dto, CancellationToken ct)
-        => Ok(await _service.CreateAccountAsync(dto, ct));
-
-    [HttpPatch("{accountId:long}/default")]
-    public async Task<IActionResult> SetDefault(long accountId, CancellationToken ct)
+    public async Task<ActionResult<ClinicPaymentAccountDto>> CreateAccount(
+        [FromBody] CreateClinicPaymentAccountDto dto,
+        CancellationToken ct)
     {
-        await _service.SetDefaultAccountAsync(accountId, ct);
-        return NoContent();
+        try
+        {
+            return Ok(await _service.CreateAccountAsync(dto, ct));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
     }
 
-    [HttpDelete("{accountId:long}")]
-    public async Task<IActionResult> Delete(long accountId, CancellationToken ct)
+    [HttpPatch("{accountId:int}/default")]
+    public async Task<IActionResult> SetDefaultAccount(int accountId, CancellationToken ct)
+    {
+        try
+        {
+            await _service.SetDefaultAccountAsync(accountId, ct);
+            return NoContent();
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound(new { message = "حساب یا دستگاه پز یافت نشد." });
+        }
+    }
+
+    [HttpDelete("{accountId:int}")]
+    public async Task<IActionResult> DeleteAccount(int accountId, CancellationToken ct)
     {
         await _service.DeleteAccountAsync(accountId, ct);
         return NoContent();

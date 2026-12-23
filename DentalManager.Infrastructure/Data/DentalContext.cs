@@ -39,14 +39,20 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
     public virtual DbSet<TreatmentPlan> TreatmentPlans { get; set; } = null!;
     public virtual DbSet<TreatmentSession> TreatmentSessions { get; set; } = null!;
     public virtual DbSet<OdontogramRecord> OdontogramRecords { get; set; } = null!;
+
+    // ═══ ماژول مالی و پرداخت (نرمال‌شده) ═══
+    public virtual DbSet<Bank> Banks => Set<Bank>();
+    public virtual DbSet<PaymentMethod> PaymentMethods => Set<PaymentMethod>();
     public virtual DbSet<PatientInvoice> PatientInvoices { get; set; } = null!;
     public virtual DbSet<PatientInvoiceItem> PatientInvoiceItems { get; set; } = null!;
+    public virtual DbSet<ClinicPaymentAccount> ClinicPaymentAccounts { get; set; } = null!;
     public virtual DbSet<PatientPayment> PatientPayments { get; set; } = null!;
+    public virtual DbSet<PatientPaymentAllocation> PatientPaymentAllocations => Set<PatientPaymentAllocation>();
     public virtual DbSet<PatientCheque> PatientCheques { get; set; } = null!;
     public virtual DbSet<PatientInstallment> PatientInstallments { get; set; } = null!;
-    public virtual DbSet<ClinicPaymentAccount> ClinicPaymentAccounts { get; set; } = null!;
-    public virtual DbSet<PatientNote> PatientNotes => Set<PatientNote>();
     public virtual DbSet<DiscountPreset> DiscountPresets => Set<DiscountPreset>();
+
+    public virtual DbSet<PatientNote> PatientNotes => Set<PatientNote>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -162,7 +168,7 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
         {
             entity.ToTable("PatientFolders");
             entity.HasKey(e => e.Id);
-            entity.Property(e => e.Id).ValueGeneratedOnAdd();           // ⭐ auto-increment
+            entity.Property(e => e.Id).ValueGeneratedOnAdd();
             entity.Property(e => e.FileNo).HasMaxLength(20).IsRequired();
             entity.HasIndex(e => e.FileNo).IsUnique();
 
@@ -175,9 +181,10 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
             entity.HasIndex(e => e.NationalCode);
 
             entity.Property(e => e.MedicalNote).HasMaxLength(2000);
-            entity.HasOne(e => e.InsuranceContract).WithMany()
-             .HasForeignKey(e => e.InsuranceContractId)
-             .OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne(e => e.InsuranceContract)
+                  .WithMany()
+                  .HasForeignKey(e => e.InsuranceContractId)
+                  .OnDelete(DeleteBehavior.SetNull);
             entity.Property(e => e.InsuranceNumber).HasMaxLength(50);
             entity.Property(e => e.InsuranceCoverageLimit).HasPrecision(18, 2);
             entity.Property(e => e.InsuranceRemainingLimit).HasPrecision(18, 2);
@@ -188,29 +195,25 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
             entity.Property(e => e.ReferralSource).HasMaxLength(50);
             entity.Property(e => e.Notes).HasMaxLength(2000);
             entity.HasMany(e => e.Appointments)
-             .WithOne(p => p.PatientFolder)
-             .HasForeignKey(p => p.PatientFolderId)   // FK در Appointment
-             .OnDelete(DeleteBehavior.Cascade);
-            entity.HasOne(e => e.InsuranceContract)
-      .WithMany()
-      .HasForeignKey(e => e.InsuranceContractId)
-      .OnDelete(DeleteBehavior.SetNull);
+                  .WithOne(p => p.PatientFolder)
+                  .HasForeignKey(p => p.PatientFolderId)
+                  .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<Appointment>(entity =>
         {
             entity.ToTable("Appointments");
             entity.HasKey(e => e.Id);
-            // Status و VisitType
-            entity.Property(e => e.Status);                           // ⭐ short
+            entity.Property(e => e.Status);
             entity.Property(e => e.VisitType).HasMaxLength(50);
             entity.Property(e => e.Notes).HasMaxLength(1000);
+            entity.Property(e => e.TreatmentSessionId).HasMaxLength(64);
             entity.HasIndex(e => e.ScheduledAt);
             entity.HasIndex(e => new { e.DoctorId, e.ScheduledAt });
 
             entity.HasOne(e => e.PatientFolder)
                   .WithMany(p => p.Appointments)
-                  .HasForeignKey(e => e.PatientFolderId)              // ⭐ long
+                  .HasForeignKey(e => e.PatientFolderId)
                   .OnDelete(DeleteBehavior.Cascade);
 
             entity.HasOne(e => e.Doctor)
@@ -319,6 +322,7 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
                   .HasForeignKey(e => e.ServiceId)
                   .OnDelete(DeleteBehavior.Cascade);
         });
+
         modelBuilder.Entity<ServiceDoctor>(entity =>
         {
             entity.HasKey(e => e.Id);
@@ -402,6 +406,7 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
             entity.Property(e => e.InsuranceName).HasMaxLength(150);
             entity.HasIndex(e => e.PatientFolderId);
             entity.HasIndex(e => e.PlanId);
+            entity.HasIndex(e => e.AppointmentId);
 
             entity.HasOne(e => e.PatientFolder)
                   .WithMany()
@@ -466,7 +471,78 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
                   .OnDelete(DeleteBehavior.Cascade);
         });
 
-        // ═══ ClinicPaymentAccount ═══
+        // ═══ PatientNote ═══
+        modelBuilder.Entity<PatientNote>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Author).HasMaxLength(150).IsRequired();
+            entity.Property(e => e.Content).HasMaxLength(2000).IsRequired();
+            entity.Property(e => e.Priority).HasMaxLength(20).IsRequired().HasDefaultValue("medium");
+            entity.HasIndex(e => new { e.PatientFolderId, e.CreatedAt });
+
+            entity.HasOne(e => e.PatientFolder)
+                  .WithMany()
+                  .HasForeignKey(e => e.PatientFolderId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        var seedDate = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
+        // ═══ Bank ═══
+        modelBuilder.Entity<Bank>(entity =>
+        {
+            entity.ToTable("Banks");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Name).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.Code).HasMaxLength(50).IsRequired();
+            entity.Property(e => e.Color).HasMaxLength(20).HasDefaultValue("#0ea5b7");
+            entity.HasIndex(e => e.Name).IsUnique();
+            entity.HasIndex(e => e.Code).IsUnique();
+            entity.HasIndex(e => new { e.IsActive, e.SortOrder });
+
+            // مسیر لوگو از روی Code ساخته می‌شود: /bank/{Code}.png
+            entity.HasData(
+                new Bank { Id = 1, Name = "ملی", Code = "melli", Color = "#0055a5", IsActive = true, SortOrder = 1, CreatedAt = seedDate, UpdatedAt = seedDate },
+                new Bank { Id = 2, Name = "ملت", Code = "mellat", Color = "#c8102e", IsActive = true, SortOrder = 2, CreatedAt = seedDate, UpdatedAt = seedDate },
+                new Bank { Id = 3, Name = "صادرات", Code = "saderat", Color = "#1d4ed8", IsActive = true, SortOrder = 3, CreatedAt = seedDate, UpdatedAt = seedDate },
+                new Bank { Id = 4, Name = "تجارت", Code = "tejarat", Color = "#2563eb", IsActive = true, SortOrder = 4, CreatedAt = seedDate, UpdatedAt = seedDate },
+                new Bank { Id = 5, Name = "سپه", Code = "sepah", Color = "#b45309", IsActive = true, SortOrder = 5, CreatedAt = seedDate, UpdatedAt = seedDate },
+                new Bank { Id = 6, Name = "کشاورزی", Code = "keshavarzi", Color = "#15803d", IsActive = true, SortOrder = 6, CreatedAt = seedDate, UpdatedAt = seedDate },
+                new Bank { Id = 7, Name = "مسکن", Code = "maskan", Color = "#ea580c", IsActive = true, SortOrder = 7, CreatedAt = seedDate, UpdatedAt = seedDate },
+                new Bank { Id = 8, Name = "پاسارگاد", Code = "pasargad", Color = "#ca8a04", IsActive = true, SortOrder = 8, CreatedAt = seedDate, UpdatedAt = seedDate },
+                new Bank { Id = 9, Name = "پارسیان", Code = "parsian", Color = "#9f1239", IsActive = true, SortOrder = 9, CreatedAt = seedDate, UpdatedAt = seedDate },
+                new Bank { Id = 10, Name = "سامان", Code = "saman", Color = "#0284c7", IsActive = true, SortOrder = 10, CreatedAt = seedDate, UpdatedAt = seedDate },
+                new Bank { Id = 11, Name = "اقتصاد نوین", Code = "enbank", Color = "#7c3aed", IsActive = true, SortOrder = 11, CreatedAt = seedDate, UpdatedAt = seedDate },
+                new Bank { Id = 12, Name = "شهر", Code = "shahr", Color = "#dc2626", IsActive = true, SortOrder = 12, CreatedAt = seedDate, UpdatedAt = seedDate },
+                new Bank { Id = 13, Name = "رسالت", Code = "resalat", Color = "#0d9488", IsActive = true, SortOrder = 13, CreatedAt = seedDate, UpdatedAt = seedDate },
+                new Bank { Id = 14, Name = "رفاه", Code = "refah", Color = "#4338ca", IsActive = true, SortOrder = 14, CreatedAt = seedDate, UpdatedAt = seedDate }
+            );
+        });
+
+        // ═══ PaymentMethod ═══
+        modelBuilder.Entity<PaymentMethod>(entity =>
+        {
+            entity.ToTable("PaymentMethods");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedOnAdd();
+            entity.Property(e => e.Code).HasMaxLength(30).IsRequired();
+            entity.Property(e => e.Title).HasMaxLength(80).IsRequired();
+            entity.Property(e => e.Icon).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.ReceiptPrefix).HasMaxLength(10).IsRequired();
+            entity.HasIndex(e => e.Code).IsUnique();
+            entity.HasIndex(e => new { e.IsActive, e.SortOrder });
+
+            entity.HasData(
+                new PaymentMethod { Id = 1, Code = "cash", Title = "نقد", Icon = "💵", ReceiptPrefix = "FAC", RequiredAccountType = null, RequiresCheque = false, CreatesInstallments = false, IsRefund = false, IsDeposit = false, AllowInInvoicePayment = true, AllowInDeposit = true, IsActive = true, SortOrder = 1, CreatedAt = seedDate, UpdatedAt = seedDate },
+                new PaymentMethod { Id = 2, Code = "card", Title = "کارتخوان", Icon = "💳", ReceiptPrefix = "FAC", RequiredAccountType = PaymentAccountType.Pos, RequiresCheque = false, CreatesInstallments = false, IsRefund = false, IsDeposit = false, AllowInInvoicePayment = true, AllowInDeposit = true, IsActive = true, SortOrder = 2, CreatedAt = seedDate, UpdatedAt = seedDate },
+                new PaymentMethod { Id = 3, Code = "transfer", Title = "کارت به کارت", Icon = "🏦", ReceiptPrefix = "FAC", RequiredAccountType = PaymentAccountType.Card, RequiresCheque = false, CreatesInstallments = false, IsRefund = false, IsDeposit = false, AllowInInvoicePayment = true, AllowInDeposit = true, IsActive = true, SortOrder = 3, CreatedAt = seedDate, UpdatedAt = seedDate },
+                new PaymentMethod { Id = 4, Code = "installment", Title = "اقساط", Icon = "📅", ReceiptPrefix = "INS", RequiredAccountType = null, RequiresCheque = false, CreatesInstallments = true, IsRefund = false, IsDeposit = false, AllowInInvoicePayment = true, AllowInDeposit = false, IsActive = true, SortOrder = 4, CreatedAt = seedDate, UpdatedAt = seedDate },
+                new PaymentMethod { Id = 5, Code = "cheque", Title = "چک", Icon = "📝", ReceiptPrefix = "CHQ", RequiredAccountType = null, RequiresCheque = true, CreatesInstallments = false, IsRefund = false, IsDeposit = false, AllowInInvoicePayment = false, AllowInDeposit = true, IsActive = true, SortOrder = 5, CreatedAt = seedDate, UpdatedAt = seedDate },
+                new PaymentMethod { Id = 6, Code = "deposit", Title = "بیعانه", Icon = "💰", ReceiptPrefix = "DEP", RequiredAccountType = null, RequiresCheque = false, CreatesInstallments = false, IsRefund = false, IsDeposit = true, AllowInInvoicePayment = false, AllowInDeposit = false, IsActive = true, SortOrder = 6, CreatedAt = seedDate, UpdatedAt = seedDate },
+                new PaymentMethod { Id = 7, Code = "refund", Title = "بازگشت وجه", Icon = "↩️", ReceiptPrefix = "RFD", RequiredAccountType = null, RequiresCheque = false, CreatesInstallments = false, IsRefund = true, IsDeposit = false, AllowInInvoicePayment = false, AllowInDeposit = false, IsActive = true, SortOrder = 7, CreatedAt = seedDate, UpdatedAt = seedDate }
+            );
+        });
+
         // ═══ PatientInvoice ═══
         modelBuilder.Entity<PatientInvoice>(entity =>
         {
@@ -479,7 +555,6 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
             entity.Property(e => e.Title).HasMaxLength(250).IsRequired();
             entity.Property(e => e.InvoiceDate).HasMaxLength(20);
             entity.Property(e => e.InvoiceTime).HasMaxLength(10);
-            entity.Property(e => e.Status).HasMaxLength(20).IsRequired();
 
             entity.Property(e => e.SubTotal).HasPrecision(18, 2);
             entity.Property(e => e.DiscountAmount).HasPrecision(18, 2);
@@ -489,6 +564,7 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
             entity.Property(e => e.RemainingAmount).HasPrecision(18, 2);
 
             entity.HasIndex(e => new { e.PatientFolderId, e.InvoiceKey }).IsUnique();
+            entity.HasIndex(e => new { e.Status, e.CreatedAt });
 
             entity.HasOne(e => e.PatientFolder)
                   .WithMany()
@@ -503,7 +579,6 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
             entity.HasKey(e => e.Id);
             entity.Property(e => e.OdontogramRecordId).HasMaxLength(64).IsRequired();
             entity.Property(e => e.Title).HasMaxLength(250).IsRequired();
-            entity.Property(e => e.Status).HasMaxLength(30);
 
             entity.Property(e => e.BasePrice).HasPrecision(18, 2);
             entity.Property(e => e.DiscountAmount).HasPrecision(18, 2);
@@ -524,43 +599,18 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
             entity.ToTable("ClinicPaymentAccounts");
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Number).HasMaxLength(50).IsRequired();
-            entity.Property(e => e.Bank).HasMaxLength(100).IsRequired();
-            entity.Property(e => e.Owner).HasMaxLength(150).IsRequired();
-            entity.Property(e => e.Type).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.Owner).HasMaxLength(120).IsRequired();
+
             entity.HasIndex(e => new { e.Type, e.IsActive });
-        });
+            entity.HasIndex(e => e.BankId);
+            entity.HasIndex(e => e.Type)
+                  .IsUnique()
+                  .HasFilter("[IsDefault] = 1 AND [IsActive] = 1");
 
-        // ═══ PatientPayment ═══
-        modelBuilder.Entity<PatientPayment>(entity =>
-        {
-            entity.ToTable("PatientPayments");
-            entity.HasKey(e => e.Id);
-            entity.Property(e => e.Date).HasMaxLength(20).IsRequired();
-            entity.Property(e => e.Time).HasMaxLength(10).IsRequired();
-            entity.Property(e => e.Amount).HasPrecision(18, 2);
-            entity.Property(e => e.Method).HasMaxLength(30).IsRequired();
-            entity.Property(e => e.Treatment).HasMaxLength(250);
-            entity.Property(e => e.Invoice).HasMaxLength(50);
-            entity.Property(e => e.SessionId).HasMaxLength(64);
-            entity.Property(e => e.Note).HasMaxLength(1000);
-            entity.Property(e => e.Discount).HasPrecision(18, 2);
-            entity.Property(e => e.DiscountReason).HasMaxLength(200);
-            entity.Property(e => e.AccountTitleSnapshot).HasMaxLength(250);
-            entity.Property(e => e.RefundTo).HasMaxLength(150);
-
-            entity.HasIndex(e => e.PatientFolderId);
-            entity.HasIndex(e => e.SessionId);
-            entity.HasIndex(e => e.CreatedAt);
-
-            entity.HasOne(e => e.PatientFolder)
+            entity.HasOne(e => e.Bank)
                   .WithMany()
-                  .HasForeignKey(e => e.PatientFolderId)
-                  .OnDelete(DeleteBehavior.Cascade);
-
-            entity.HasOne(e => e.Account)
-                  .WithMany()
-                  .HasForeignKey(e => e.AccountId)
-                  .OnDelete(DeleteBehavior.SetNull);
+                  .HasForeignKey(e => e.BankId)
+                  .OnDelete(DeleteBehavior.Restrict);
         });
 
         // ═══ PatientCheque ═══
@@ -569,19 +619,23 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
             entity.ToTable("PatientCheques");
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Number).HasMaxLength(50).IsRequired();
-            entity.Property(e => e.Bank).HasMaxLength(100).IsRequired();
             entity.Property(e => e.Amount).HasPrecision(18, 2);
             entity.Property(e => e.DueDate).HasMaxLength(20);
-            entity.Property(e => e.Status).HasMaxLength(20).IsRequired();
-            entity.Property(e => e.Note).HasMaxLength(1000);
+            entity.Property(e => e.Note).HasMaxLength(500);
 
             entity.HasIndex(e => e.PatientFolderId);
-            entity.HasIndex(e => e.Status);
+            entity.HasIndex(e => new { e.Status, e.CreatedAt });
+            entity.HasIndex(e => e.BankId);
 
             entity.HasOne(e => e.PatientFolder)
                   .WithMany()
                   .HasForeignKey(e => e.PatientFolderId)
                   .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.Bank)
+                  .WithMany()
+                  .HasForeignKey(e => e.BankId)
+                  .OnDelete(DeleteBehavior.Restrict);
         });
 
         // ═══ PatientInstallment ═══
@@ -589,13 +643,13 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
         {
             entity.ToTable("PatientInstallments");
             entity.HasKey(e => e.Id);
-            entity.Property(e => e.PlanId).HasMaxLength(64).IsRequired();
-            entity.Property(e => e.Treatment).HasMaxLength(250);
+            entity.Property(e => e.PlanId).HasMaxLength(40).IsRequired();
+            entity.Property(e => e.Treatment).HasMaxLength(200);
             entity.Property(e => e.Amount).HasPrecision(18, 2);
             entity.Property(e => e.DueDate).HasMaxLength(20);
-            entity.Property(e => e.Status).HasMaxLength(20).IsRequired();
 
             entity.HasIndex(e => e.PatientFolderId);
+            entity.HasIndex(e => new { e.Status, e.CreatedAt });
             entity.HasIndex(e => e.PlanId);
 
             entity.HasOne(e => e.PatientFolder)
@@ -603,56 +657,107 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
                   .HasForeignKey(e => e.PatientFolderId)
                   .OnDelete(DeleteBehavior.Cascade);
         });
-        modelBuilder.Entity<Appointment>(entity =>
-        {
-            entity.Property(e => e.TreatmentSessionId).HasMaxLength(64);
-        });
 
-        modelBuilder.Entity<TreatmentSession>(entity =>
+        // ═══ PatientPayment ═══
+        modelBuilder.Entity<PatientPayment>(entity =>
         {
-            entity.HasIndex(e => e.AppointmentId);
-        });
-        modelBuilder.Entity<PatientNote>(entity =>
-        {
+            entity.ToTable("PatientPayments");
             entity.HasKey(e => e.Id);
-            entity.Property(e => e.Author).HasMaxLength(150).IsRequired();
-            entity.Property(e => e.Content).HasMaxLength(2000).IsRequired();
-            entity.Property(e => e.Priority).HasMaxLength(20).IsRequired().HasDefaultValue("medium");
-            entity.HasIndex(e => new { e.PatientFolderId, e.CreatedAt });
+            entity.Property(e => e.ReceiptNumber).HasMaxLength(30).IsRequired();
+            entity.HasIndex(e => e.ReceiptNumber).IsUnique();
+            entity.Property(e => e.Date).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.Time).HasMaxLength(10).IsRequired();
+            entity.Property(e => e.Amount).HasPrecision(18, 2);
+            entity.Property(e => e.Discount).HasPrecision(18, 2);
+            entity.Property(e => e.DiscountNote).HasMaxLength(150);
+            entity.Property(e => e.Treatment).HasMaxLength(250);
+            entity.Property(e => e.Note).HasMaxLength(500);
+            entity.Property(e => e.RefundTo).HasMaxLength(120);
+
+            entity.HasIndex(e => new { e.PatientFolderId, e.PaidAt });
+            entity.HasIndex(e => new { e.PaidAt, e.PaymentMethodId });
+            entity.HasIndex(e => e.AccountId);
+            entity.HasIndex(e => e.DiscountPresetId);
 
             entity.HasOne(e => e.PatientFolder)
-                .WithMany()
-                .HasForeignKey(e => e.PatientFolderId)
-                .OnDelete(DeleteBehavior.Cascade);
+                  .WithMany()
+                  .HasForeignKey(e => e.PatientFolderId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.PaymentMethod)
+                  .WithMany()
+                  .HasForeignKey(e => e.PaymentMethodId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.Account)
+                  .WithMany()
+                  .HasForeignKey(e => e.AccountId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.DiscountPreset)
+                  .WithMany()
+                  .HasForeignKey(e => e.DiscountPresetId)
+                  .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(e => e.RelatedCheque)
+                  .WithMany()
+                  .HasForeignKey(e => e.RelatedChequeId)
+                  .OnDelete(DeleteBehavior.NoAction);
+
+            entity.HasOne(e => e.RelatedInstallment)
+                  .WithMany()
+                  .HasForeignKey(e => e.RelatedInstallmentId)
+                  .OnDelete(DeleteBehavior.NoAction);
         });
 
-        var discountSeedDate = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        // ═══ PatientPaymentAllocation ═══
+        modelBuilder.Entity<PatientPaymentAllocation>(entity =>
+        {
+            entity.ToTable("PatientPaymentAllocations");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Amount).HasPrecision(18, 2);
+            entity.Property(e => e.DiscountAmount).HasPrecision(18, 2);
+
+            entity.HasIndex(e => new { e.PatientPaymentId, e.PatientInvoiceId }).IsUnique();
+            entity.HasIndex(e => e.PatientInvoiceId);
+
+            entity.HasOne(e => e.Payment)
+                  .WithMany(p => p.Allocations)
+                  .HasForeignKey(e => e.PatientPaymentId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.Invoice)
+                  .WithMany(i => i.Allocations)
+                  .HasForeignKey(e => e.PatientInvoiceId)
+                  .OnDelete(DeleteBehavior.NoAction);
+        });
+
+        // ═══ DiscountPreset ═══
         modelBuilder.Entity<DiscountPreset>(entity =>
         {
+            entity.ToTable("DiscountPresets");
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Title).HasMaxLength(150).IsRequired();
-            entity.Property(e => e.Type).HasMaxLength(20).IsRequired().HasDefaultValue("percent");
-            entity.Property(e => e.Value).HasColumnType("decimal(18,2)");
-            entity.Property(e => e.Color).HasMaxLength(30).HasDefaultValue("#0ea5b7");
+            entity.Property(e => e.Value).HasPrecision(18, 2);
+            entity.Property(e => e.Color).HasMaxLength(20).HasDefaultValue("#0ea5b7");
             entity.HasIndex(e => new { e.IsActive, e.SortOrder });
 
-            // مقادیر اولیه پیشنهادی — قابل تغییر در دیتابیس یا پنل تنظیمات
             entity.HasData(
-                new DiscountPreset { Id = 1, Title = "تخفیف روز دختر", Type = "percent", Value = 10m, Color = "#ec4899", IsActive = true, SortOrder = 1, CreatedAt = discountSeedDate, UpdatedAt = discountSeedDate },
-                new DiscountPreset { Id = 2, Title = "تخفیف روز زن", Type = "percent", Value = 15m, Color = "#db2777", IsActive = true, SortOrder = 2, CreatedAt = discountSeedDate, UpdatedAt = discountSeedDate },
-                new DiscountPreset { Id = 3, Title = "تخفیف روز مرد", Type = "percent", Value = 15m, Color = "#2563eb", IsActive = true, SortOrder = 3, CreatedAt = discountSeedDate, UpdatedAt = discountSeedDate },
-                new DiscountPreset { Id = 4, Title = "تخفیف روز مادر", Type = "percent", Value = 20m, Color = "#e11d48", IsActive = true, SortOrder = 4, CreatedAt = discountSeedDate, UpdatedAt = discountSeedDate },
-                new DiscountPreset { Id = 5, Title = "تخفیف روز پدر", Type = "percent", Value = 20m, Color = "#0284c7", IsActive = true, SortOrder = 5, CreatedAt = discountSeedDate, UpdatedAt = discountSeedDate },
-                new DiscountPreset { Id = 6, Title = "تخفیف نوروز", Type = "percent", Value = 15m, Color = "#16a34a", IsActive = true, SortOrder = 6, CreatedAt = discountSeedDate, UpdatedAt = discountSeedDate },
-                new DiscountPreset { Id = 7, Title = "تخفیف یلدا", Type = "percent", Value = 10m, Color = "#dc2626", IsActive = true, SortOrder = 7, CreatedAt = discountSeedDate, UpdatedAt = discountSeedDate },
-                new DiscountPreset { Id = 8, Title = "تخفیف ماه رمضان", Type = "percent", Value = 10m, Color = "#0d9488", IsActive = true, SortOrder = 8, CreatedAt = discountSeedDate, UpdatedAt = discountSeedDate },
-                new DiscountPreset { Id = 9, Title = "تخفیف دانش‌آموزی", Type = "percent", Value = 10m, Color = "#f59e0b", IsActive = true, SortOrder = 9, CreatedAt = discountSeedDate, UpdatedAt = discountSeedDate },
-                new DiscountPreset { Id = 10, Title = "تخفیف دانشجویی", Type = "percent", Value = 10m, Color = "#6366f1", IsActive = true, SortOrder = 10, CreatedAt = discountSeedDate, UpdatedAt = discountSeedDate },
-                new DiscountPreset { Id = 11, Title = "تخفیف سالمندان", Type = "percent", Value = 15m, Color = "#8b5cf6", IsActive = true, SortOrder = 11, CreatedAt = discountSeedDate, UpdatedAt = discountSeedDate },
-                new DiscountPreset { Id = 12, Title = "تخفیف معرفی دوستان", Type = "percent", Value = 10m, Color = "#0ea5b7", IsActive = true, SortOrder = 12, CreatedAt = discountSeedDate, UpdatedAt = discountSeedDate },
-                new DiscountPreset { Id = 13, Title = "تخفیف وفاداری", Type = "percent", Value = 15m, Color = "#059669", IsActive = true, SortOrder = 13, CreatedAt = discountSeedDate, UpdatedAt = discountSeedDate },
-                new DiscountPreset { Id = 14, Title = "تخفیف جشنواره", Type = "percent", Value = 20m, Color = "#ea580c", IsActive = true, SortOrder = 14, CreatedAt = discountSeedDate, UpdatedAt = discountSeedDate },
-                new DiscountPreset { Id = 15, Title = "تخفیف سازمانی", Type = "percent", Value = 15m, Color = "#475569", IsActive = true, SortOrder = 15, CreatedAt = discountSeedDate, UpdatedAt = discountSeedDate }
+                new DiscountPreset { Id = 1, Title = "تخفیف روز دختر", Type = DiscountValueType.Percent, Value = 10m, Color = "#ec4899", IsActive = true, SortOrder = 1, CreatedAt = seedDate, UpdatedAt = seedDate },
+                new DiscountPreset { Id = 2, Title = "تخفیف روز زن", Type = DiscountValueType.Percent, Value = 15m, Color = "#db2777", IsActive = true, SortOrder = 2, CreatedAt = seedDate, UpdatedAt = seedDate },
+                new DiscountPreset { Id = 3, Title = "تخفیف روز مرد", Type = DiscountValueType.Percent, Value = 15m, Color = "#2563eb", IsActive = true, SortOrder = 3, CreatedAt = seedDate, UpdatedAt = seedDate },
+                new DiscountPreset { Id = 4, Title = "تخفیف روز مادر", Type = DiscountValueType.Percent, Value = 20m, Color = "#e11d48", IsActive = true, SortOrder = 4, CreatedAt = seedDate, UpdatedAt = seedDate },
+                new DiscountPreset { Id = 5, Title = "تخفیف روز پدر", Type = DiscountValueType.Percent, Value = 20m, Color = "#0284c7", IsActive = true, SortOrder = 5, CreatedAt = seedDate, UpdatedAt = seedDate },
+                new DiscountPreset { Id = 6, Title = "تخفیف نوروز", Type = DiscountValueType.Percent, Value = 15m, Color = "#16a34a", IsActive = true, SortOrder = 6, CreatedAt = seedDate, UpdatedAt = seedDate },
+                new DiscountPreset { Id = 7, Title = "تخفیف یلدا", Type = DiscountValueType.Percent, Value = 10m, Color = "#dc2626", IsActive = true, SortOrder = 7, CreatedAt = seedDate, UpdatedAt = seedDate },
+                new DiscountPreset { Id = 8, Title = "تخفیف ماه رمضان", Type = DiscountValueType.Percent, Value = 10m, Color = "#0d9488", IsActive = true, SortOrder = 8, CreatedAt = seedDate, UpdatedAt = seedDate },
+                new DiscountPreset { Id = 9, Title = "تخفیف دانش‌آموزی", Type = DiscountValueType.Percent, Value = 10m, Color = "#f59e0b", IsActive = true, SortOrder = 9, CreatedAt = seedDate, UpdatedAt = seedDate },
+                new DiscountPreset { Id = 10, Title = "تخفیف دانشجویی", Type = DiscountValueType.Percent, Value = 10m, Color = "#6366f1", IsActive = true, SortOrder = 10, CreatedAt = seedDate, UpdatedAt = seedDate },
+                new DiscountPreset { Id = 11, Title = "تخفیف سالمندان", Type = DiscountValueType.Percent, Value = 15m, Color = "#8b5cf6", IsActive = true, SortOrder = 11, CreatedAt = seedDate, UpdatedAt = seedDate },
+                new DiscountPreset { Id = 12, Title = "تخفیف معرفی دوستان", Type = DiscountValueType.Percent, Value = 10m, Color = "#0ea5b7", IsActive = true, SortOrder = 12, CreatedAt = seedDate, UpdatedAt = seedDate },
+                new DiscountPreset { Id = 13, Title = "تخفیف وفاداری", Type = DiscountValueType.Percent, Value = 15m, Color = "#059669", IsActive = true, SortOrder = 13, CreatedAt = seedDate, UpdatedAt = seedDate },
+                new DiscountPreset { Id = 14, Title = "تخفیف جشنواره", Type = DiscountValueType.Percent, Value = 20m, Color = "#ea580c", IsActive = true, SortOrder = 14, CreatedAt = seedDate, UpdatedAt = seedDate },
+                new DiscountPreset { Id = 15, Title = "تخفیف سازمانی", Type = DiscountValueType.Percent, Value = 15m, Color = "#475569", IsActive = true, SortOrder = 15, CreatedAt = seedDate, UpdatedAt = seedDate }
             );
         });
 

@@ -43,7 +43,7 @@ public class DiscountPresetService : IDiscountPresetService
             Value = dto.Value,
             Color = string.IsNullOrWhiteSpace(dto.Color) ? "#0ea5b7" : dto.Color.Trim(),
             IsActive = dto.IsActive,
-            SortOrder = dto.SortOrder,
+            SortOrder = (byte)Math.Clamp(dto.SortOrder, 0, byte.MaxValue),
             CreatedAt = now,
             UpdatedAt = now
         };
@@ -73,7 +73,7 @@ public class DiscountPresetService : IDiscountPresetService
         entity.Value = nextValue;
         if (!string.IsNullOrWhiteSpace(dto.Color)) entity.Color = dto.Color.Trim();
         if (dto.IsActive.HasValue) entity.IsActive = dto.IsActive.Value;
-        if (dto.SortOrder.HasValue) entity.SortOrder = dto.SortOrder.Value;
+        if (dto.SortOrder.HasValue) entity.SortOrder = (byte)Math.Clamp(dto.SortOrder.Value, 0, byte.MaxValue);
         entity.UpdatedAt = DateTime.UtcNow;
 
         await _ctx.SaveChangesAsync(ct);
@@ -89,18 +89,18 @@ public class DiscountPresetService : IDiscountPresetService
         await _ctx.SaveChangesAsync(ct);
     }
 
-    private static string NormalizeType(string? type)
+    private static DiscountValueType NormalizeType(string? type)
     {
         var t = type?.Trim().ToLowerInvariant();
-        return t == "amount" ? "amount" : "percent";
+        return t == "amount" ? DiscountValueType.Amount : DiscountValueType.Percent;
     }
 
-    private static void ValidateValue(string type, decimal value)
+    private static void ValidateValue(DiscountValueType type, decimal value)
     {
         if (value < 0)
             throw new InvalidOperationException("مقدار تخفیف نمی‌تواند منفی باشد.");
 
-        if (type == "percent" && value > 100)
+        if (type == DiscountValueType.Percent && value > 100)
             throw new InvalidOperationException("درصد تخفیف باید بین ۰ تا ۱۰۰ باشد.");
     }
 
@@ -108,7 +108,7 @@ public class DiscountPresetService : IDiscountPresetService
     {
         Id = d.Id,
         Title = d.Title,
-        Type = d.Type,
+        Type = d.Type == DiscountValueType.Amount ? "amount" : "percent",
         Value = d.Value,
         Color = d.Color,
         IsActive = d.IsActive,

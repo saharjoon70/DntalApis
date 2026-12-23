@@ -20,7 +20,16 @@ public class PaymentsController : ControllerBase
 
     [HttpPost]
     public async Task<ActionResult<PaymentDto>> CreatePayment(long patientId, [FromBody] CreatePaymentDto dto, CancellationToken ct)
-        => Ok(await _service.CreatePaymentAsync(patientId, dto, ct));
+    {
+        try
+        {
+            return Ok(await _service.CreatePaymentAsync(patientId, dto, ct));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
 
     [HttpDelete("{paymentId:long}")]
     public async Task<IActionResult> DeletePayment(long paymentId, CancellationToken ct)
@@ -31,13 +40,22 @@ public class PaymentsController : ControllerBase
 
     [HttpPost("cheques")]
     public async Task<ActionResult<ChequeDto>> CreateCheque(long patientId, [FromBody] CreateChequeDto dto, CancellationToken ct)
-        => Ok(await _service.CreateChequeAsync(patientId, dto, ct));
+    {
+        try
+        {
+            return Ok(await _service.CreateChequeAsync(patientId, dto, ct));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
 
     [HttpPatch("cheques/{chequeId:long}/status")]
-    public async Task<ActionResult<ChequeDto>> UpdateChequeStatus(long chequeId, [FromBody] UpdateStatusDto dto, CancellationToken ct)
+    public async Task<ActionResult<ChequeDto>> UpdateChequeStatus(long chequeId, [FromBody] UpdateChequeStatusDto dto, CancellationToken ct)
         => Ok(await _service.UpdateChequeStatusAsync(chequeId, dto.Status, ct));
 
     [HttpPatch("installments/{installmentId:long}/status")]
-    public async Task<ActionResult<InstallmentDto>> UpdateInstallmentStatus(long installmentId, [FromBody] UpdateStatusDto dto, CancellationToken ct)
+    public async Task<ActionResult<InstallmentDto>> UpdateInstallmentStatus(long installmentId, [FromBody] UpdateInstallmentStatusDto dto, CancellationToken ct)
         => Ok(await _service.UpdateInstallmentStatusAsync(installmentId, dto.Status, ct));
 }

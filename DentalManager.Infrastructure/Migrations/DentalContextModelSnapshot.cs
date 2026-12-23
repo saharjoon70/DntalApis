@@ -306,18 +306,222 @@ namespace DentalManager.Infrastructure.Migrations
                     b.ToTable("Appointments", (string)null);
                 });
 
-            modelBuilder.Entity("DentalManager.Domain.Entities.ClinicPaymentAccount", b =>
+            modelBuilder.Entity("DentalManager.Domain.Entities.Bank", b =>
                 {
-                    b.Property<long>("Id")
+                    b.Property<short>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint");
+                        .HasColumnType("smallint");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<short>("Id"));
 
-                    b.Property<string>("Bank")
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("#0ea5b7");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<byte>("SortOrder")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.HasIndex("IsActive", "SortOrder");
+
+                    b.ToTable("Banks", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = (short)1,
+                            Code = "melli",
+                            Color = "#0055a5",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            Name = "ملی",
+                            SortOrder = (byte)1,
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = (short)2,
+                            Code = "mellat",
+                            Color = "#c8102e",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            Name = "ملت",
+                            SortOrder = (byte)2,
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = (short)3,
+                            Code = "saderat",
+                            Color = "#1d4ed8",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            Name = "صادرات",
+                            SortOrder = (byte)3,
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = (short)4,
+                            Code = "tejarat",
+                            Color = "#2563eb",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            Name = "تجارت",
+                            SortOrder = (byte)4,
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = (short)5,
+                            Code = "sepah",
+                            Color = "#b45309",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            Name = "سپه",
+                            SortOrder = (byte)5,
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = (short)6,
+                            Code = "keshavarzi",
+                            Color = "#15803d",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            Name = "کشاورزی",
+                            SortOrder = (byte)6,
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = (short)7,
+                            Code = "maskan",
+                            Color = "#ea580c",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            Name = "مسکن",
+                            SortOrder = (byte)7,
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = (short)8,
+                            Code = "pasargad",
+                            Color = "#ca8a04",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            Name = "پاسارگاد",
+                            SortOrder = (byte)8,
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = (short)9,
+                            Code = "parsian",
+                            Color = "#9f1239",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            Name = "پارسیان",
+                            SortOrder = (byte)9,
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = (short)10,
+                            Code = "saman",
+                            Color = "#0284c7",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            Name = "سامان",
+                            SortOrder = (byte)10,
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = (short)11,
+                            Code = "enbank",
+                            Color = "#7c3aed",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            Name = "اقتصاد نوین",
+                            SortOrder = (byte)11,
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = (short)12,
+                            Code = "shahr",
+                            Color = "#dc2626",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            Name = "شهر",
+                            SortOrder = (byte)12,
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = (short)13,
+                            Code = "resalat",
+                            Color = "#0d9488",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            Name = "رسالت",
+                            SortOrder = (byte)13,
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = (short)14,
+                            Code = "refah",
+                            Color = "#4338ca",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            Name = "رفاه",
+                            SortOrder = (byte)14,
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
+                        });
+                });
+
+            modelBuilder.Entity("DentalManager.Domain.Entities.ClinicPaymentAccount", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<short>("BankId")
+                        .HasColumnType("smallint");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
@@ -335,15 +539,19 @@ namespace DentalManager.Infrastructure.Migrations
 
                     b.Property<string>("Owner")
                         .IsRequired()
-                        .HasMaxLength(150)
-                        .HasColumnType("nvarchar(150)");
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
 
-                    b.Property<string>("Type")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                    b.Property<byte>("Type")
+                        .HasColumnType("tinyint");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("BankId");
+
+                    b.HasIndex("Type")
+                        .IsUnique()
+                        .HasFilter("[IsDefault] = 1 AND [IsActive] = 1");
 
                     b.HasIndex("Type", "IsActive");
 
@@ -454,8 +662,8 @@ namespace DentalManager.Infrastructure.Migrations
                     b.Property<string>("Color")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
-                        .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
                         .HasDefaultValue("#0ea5b7");
 
                     b.Property<DateTime>("CreatedAt")
@@ -464,32 +672,29 @@ namespace DentalManager.Infrastructure.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
-                    b.Property<int>("SortOrder")
-                        .HasColumnType("int");
+                    b.Property<byte>("SortOrder")
+                        .HasColumnType("tinyint");
 
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
-                    b.Property<string>("Type")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
-                        .HasDefaultValue("percent");
+                    b.Property<byte>("Type")
+                        .HasColumnType("tinyint");
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("datetime2");
 
                     b.Property<decimal>("Value")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
                     b.HasKey("Id");
 
                     b.HasIndex("IsActive", "SortOrder");
 
-                    b.ToTable("DiscountPresets");
+                    b.ToTable("DiscountPresets", (string)null);
 
                     b.HasData(
                         new
@@ -498,9 +703,9 @@ namespace DentalManager.Infrastructure.Migrations
                             Color = "#ec4899",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsActive = true,
-                            SortOrder = 1,
+                            SortOrder = (byte)1,
                             Title = "تخفیف روز دختر",
-                            Type = "percent",
+                            Type = (byte)1,
                             UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Value = 10m
                         },
@@ -510,9 +715,9 @@ namespace DentalManager.Infrastructure.Migrations
                             Color = "#db2777",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsActive = true,
-                            SortOrder = 2,
+                            SortOrder = (byte)2,
                             Title = "تخفیف روز زن",
-                            Type = "percent",
+                            Type = (byte)1,
                             UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Value = 15m
                         },
@@ -522,9 +727,9 @@ namespace DentalManager.Infrastructure.Migrations
                             Color = "#2563eb",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsActive = true,
-                            SortOrder = 3,
+                            SortOrder = (byte)3,
                             Title = "تخفیف روز مرد",
-                            Type = "percent",
+                            Type = (byte)1,
                             UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Value = 15m
                         },
@@ -534,9 +739,9 @@ namespace DentalManager.Infrastructure.Migrations
                             Color = "#e11d48",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsActive = true,
-                            SortOrder = 4,
+                            SortOrder = (byte)4,
                             Title = "تخفیف روز مادر",
-                            Type = "percent",
+                            Type = (byte)1,
                             UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Value = 20m
                         },
@@ -546,9 +751,9 @@ namespace DentalManager.Infrastructure.Migrations
                             Color = "#0284c7",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsActive = true,
-                            SortOrder = 5,
+                            SortOrder = (byte)5,
                             Title = "تخفیف روز پدر",
-                            Type = "percent",
+                            Type = (byte)1,
                             UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Value = 20m
                         },
@@ -558,9 +763,9 @@ namespace DentalManager.Infrastructure.Migrations
                             Color = "#16a34a",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsActive = true,
-                            SortOrder = 6,
+                            SortOrder = (byte)6,
                             Title = "تخفیف نوروز",
-                            Type = "percent",
+                            Type = (byte)1,
                             UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Value = 15m
                         },
@@ -570,9 +775,9 @@ namespace DentalManager.Infrastructure.Migrations
                             Color = "#dc2626",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsActive = true,
-                            SortOrder = 7,
+                            SortOrder = (byte)7,
                             Title = "تخفیف یلدا",
-                            Type = "percent",
+                            Type = (byte)1,
                             UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Value = 10m
                         },
@@ -582,9 +787,9 @@ namespace DentalManager.Infrastructure.Migrations
                             Color = "#0d9488",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsActive = true,
-                            SortOrder = 8,
+                            SortOrder = (byte)8,
                             Title = "تخفیف ماه رمضان",
-                            Type = "percent",
+                            Type = (byte)1,
                             UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Value = 10m
                         },
@@ -594,9 +799,9 @@ namespace DentalManager.Infrastructure.Migrations
                             Color = "#f59e0b",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsActive = true,
-                            SortOrder = 9,
+                            SortOrder = (byte)9,
                             Title = "تخفیف دانش‌آموزی",
-                            Type = "percent",
+                            Type = (byte)1,
                             UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Value = 10m
                         },
@@ -606,9 +811,9 @@ namespace DentalManager.Infrastructure.Migrations
                             Color = "#6366f1",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsActive = true,
-                            SortOrder = 10,
+                            SortOrder = (byte)10,
                             Title = "تخفیف دانشجویی",
-                            Type = "percent",
+                            Type = (byte)1,
                             UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Value = 10m
                         },
@@ -618,9 +823,9 @@ namespace DentalManager.Infrastructure.Migrations
                             Color = "#8b5cf6",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsActive = true,
-                            SortOrder = 11,
+                            SortOrder = (byte)11,
                             Title = "تخفیف سالمندان",
-                            Type = "percent",
+                            Type = (byte)1,
                             UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Value = 15m
                         },
@@ -630,9 +835,9 @@ namespace DentalManager.Infrastructure.Migrations
                             Color = "#0ea5b7",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsActive = true,
-                            SortOrder = 12,
+                            SortOrder = (byte)12,
                             Title = "تخفیف معرفی دوستان",
-                            Type = "percent",
+                            Type = (byte)1,
                             UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Value = 10m
                         },
@@ -642,9 +847,9 @@ namespace DentalManager.Infrastructure.Migrations
                             Color = "#059669",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsActive = true,
-                            SortOrder = 13,
+                            SortOrder = (byte)13,
                             Title = "تخفیف وفاداری",
-                            Type = "percent",
+                            Type = (byte)1,
                             UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Value = 15m
                         },
@@ -654,9 +859,9 @@ namespace DentalManager.Infrastructure.Migrations
                             Color = "#ea580c",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsActive = true,
-                            SortOrder = 14,
+                            SortOrder = (byte)14,
                             Title = "تخفیف جشنواره",
-                            Type = "percent",
+                            Type = (byte)1,
                             UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Value = 20m
                         },
@@ -666,9 +871,9 @@ namespace DentalManager.Infrastructure.Migrations
                             Color = "#475569",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsActive = true,
-                            SortOrder = 15,
+                            SortOrder = (byte)15,
                             Title = "تخفیف سازمانی",
-                            Type = "percent",
+                            Type = (byte)1,
                             UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Value = 15m
                         });
@@ -992,10 +1197,8 @@ namespace DentalManager.Infrastructure.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
-                    b.Property<string>("Bank")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                    b.Property<short>("BankId")
+                        .HasColumnType("smallint");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
@@ -1006,8 +1209,8 @@ namespace DentalManager.Infrastructure.Migrations
                         .HasColumnType("nvarchar(20)");
 
                     b.Property<string>("Note")
-                        .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)");
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<string>("Number")
                         .IsRequired()
@@ -1017,19 +1220,19 @@ namespace DentalManager.Infrastructure.Migrations
                     b.Property<long>("PatientFolderId")
                         .HasColumnType("bigint");
 
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BankId");
+
                     b.HasIndex("PatientFolderId");
 
-                    b.HasIndex("Status");
+                    b.HasIndex("Status", "CreatedAt");
 
                     b.ToTable("PatientCheques", (string)null);
                 });
@@ -1189,8 +1392,8 @@ namespace DentalManager.Infrastructure.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
-                    b.Property<int>("Number")
-                        .HasColumnType("int");
+                    b.Property<byte>("Number")
+                        .HasColumnType("tinyint");
 
                     b.Property<long?>("PaidPaymentId")
                         .HasColumnType("bigint");
@@ -1200,21 +1403,19 @@ namespace DentalManager.Infrastructure.Migrations
 
                     b.Property<string>("PlanId")
                         .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("nvarchar(64)");
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
 
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
 
-                    b.Property<int>("Total")
-                        .HasColumnType("int");
+                    b.Property<byte>("Total")
+                        .HasColumnType("tinyint");
 
                     b.Property<string>("Treatment")
                         .IsRequired()
-                        .HasMaxLength(250)
-                        .HasColumnType("nvarchar(250)");
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
@@ -1224,6 +1425,8 @@ namespace DentalManager.Infrastructure.Migrations
                     b.HasIndex("PatientFolderId");
 
                     b.HasIndex("PlanId");
+
+                    b.HasIndex("Status", "CreatedAt");
 
                     b.ToTable("PatientInstallments", (string)null);
                 });
@@ -1281,13 +1484,11 @@ namespace DentalManager.Infrastructure.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
-                    b.Property<int>("SessionNumber")
-                        .HasColumnType("int");
+                    b.Property<short>("SessionNumber")
+                        .HasColumnType("smallint");
 
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
 
                     b.Property<decimal>("SubTotal")
                         .HasPrecision(18, 2)
@@ -1312,6 +1513,8 @@ namespace DentalManager.Infrastructure.Migrations
 
                     b.HasIndex("PatientFolderId", "InvoiceKey")
                         .IsUnique();
+
+                    b.HasIndex("Status", "CreatedAt");
 
                     b.ToTable("PatientInvoices", (string)null);
                 });
@@ -1348,18 +1551,13 @@ namespace DentalManager.Infrastructure.Migrations
                     b.Property<long>("PatientInvoiceId")
                         .HasColumnType("bigint");
 
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)");
-
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(250)
                         .HasColumnType("nvarchar(250)");
 
-                    b.Property<int>("ToothNo")
-                        .HasColumnType("int");
+                    b.Property<byte>("ToothNo")
+                        .HasColumnType("tinyint");
 
                     b.HasKey("Id");
 
@@ -1417,22 +1615,12 @@ namespace DentalManager.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
 
-                    b.Property<long?>("AccountId")
-                        .HasColumnType("bigint");
-
-                    b.Property<string>("AccountTitleSnapshot")
-                        .HasMaxLength(250)
-                        .HasColumnType("nvarchar(250)");
-
-                    b.Property<string>("AllocationsJson")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<int?>("AccountId")
+                        .HasColumnType("int");
 
                     b.Property<decimal>("Amount")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
 
                     b.Property<string>("Date")
                         .IsRequired()
@@ -1443,40 +1631,40 @@ namespace DentalManager.Infrastructure.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
-                    b.Property<string>("DiscountReason")
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                    b.Property<string>("DiscountNote")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
 
-                    b.Property<string>("Invoice")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
-
-                    b.Property<string>("Method")
-                        .IsRequired()
-                        .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)");
+                    b.Property<int?>("DiscountPresetId")
+                        .HasColumnType("int");
 
                     b.Property<string>("Note")
-                        .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)");
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("PaidAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<long>("PatientFolderId")
                         .HasColumnType("bigint");
 
+                    b.Property<byte>("PaymentMethodId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("ReceiptNumber")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
                     b.Property<string>("RefundTo")
-                        .HasMaxLength(150)
-                        .HasColumnType("nvarchar(150)");
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
 
                     b.Property<long?>("RelatedChequeId")
                         .HasColumnType("bigint");
 
                     b.Property<long?>("RelatedInstallmentId")
                         .HasColumnType("bigint");
-
-                    b.Property<string>("SessionId")
-                        .HasMaxLength(64)
-                        .HasColumnType("nvarchar(64)");
 
                     b.Property<string>("Time")
                         .IsRequired()
@@ -1492,13 +1680,255 @@ namespace DentalManager.Infrastructure.Migrations
 
                     b.HasIndex("AccountId");
 
-                    b.HasIndex("CreatedAt");
+                    b.HasIndex("DiscountPresetId");
 
-                    b.HasIndex("PatientFolderId");
+                    b.HasIndex("PaymentMethodId");
 
-                    b.HasIndex("SessionId");
+                    b.HasIndex("ReceiptNumber")
+                        .IsUnique();
+
+                    b.HasIndex("RelatedChequeId");
+
+                    b.HasIndex("RelatedInstallmentId");
+
+                    b.HasIndex("PaidAt", "PaymentMethodId");
+
+                    b.HasIndex("PatientFolderId", "PaidAt");
 
                     b.ToTable("PatientPayments", (string)null);
+                });
+
+            modelBuilder.Entity("DentalManager.Domain.Entities.PatientPaymentAllocation", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("DiscountAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<long>("PatientInvoiceId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("PatientPaymentId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PatientInvoiceId");
+
+                    b.HasIndex("PatientPaymentId", "PatientInvoiceId")
+                        .IsUnique();
+
+                    b.ToTable("PatientPaymentAllocations", (string)null);
+                });
+
+            modelBuilder.Entity("DentalManager.Domain.Entities.PaymentMethod", b =>
+                {
+                    b.Property<byte>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<byte>("Id"));
+
+                    b.Property<bool>("AllowInDeposit")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("AllowInInvoicePayment")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("CreatesInstallments")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Icon")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsDeposit")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsRefund")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ReceiptPrefix")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<byte?>("RequiredAccountType")
+                        .HasColumnType("tinyint");
+
+                    b.Property<bool>("RequiresCheque")
+                        .HasColumnType("bit");
+
+                    b.Property<byte>("SortOrder")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("IsActive", "SortOrder");
+
+                    b.ToTable("PaymentMethods", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = (byte)1,
+                            AllowInDeposit = true,
+                            AllowInInvoicePayment = true,
+                            Code = "cash",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            CreatesInstallments = false,
+                            Icon = "💵",
+                            IsActive = true,
+                            IsDeposit = false,
+                            IsRefund = false,
+                            ReceiptPrefix = "FAC",
+                            RequiresCheque = false,
+                            SortOrder = (byte)1,
+                            Title = "نقد",
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = (byte)2,
+                            AllowInDeposit = true,
+                            AllowInInvoicePayment = true,
+                            Code = "card",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            CreatesInstallments = false,
+                            Icon = "💳",
+                            IsActive = true,
+                            IsDeposit = false,
+                            IsRefund = false,
+                            ReceiptPrefix = "FAC",
+                            RequiredAccountType = (byte)2,
+                            RequiresCheque = false,
+                            SortOrder = (byte)2,
+                            Title = "کارتخوان",
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = (byte)3,
+                            AllowInDeposit = true,
+                            AllowInInvoicePayment = true,
+                            Code = "transfer",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            CreatesInstallments = false,
+                            Icon = "🏦",
+                            IsActive = true,
+                            IsDeposit = false,
+                            IsRefund = false,
+                            ReceiptPrefix = "FAC",
+                            RequiredAccountType = (byte)1,
+                            RequiresCheque = false,
+                            SortOrder = (byte)3,
+                            Title = "کارت به کارت",
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = (byte)4,
+                            AllowInDeposit = false,
+                            AllowInInvoicePayment = true,
+                            Code = "installment",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            CreatesInstallments = true,
+                            Icon = "📅",
+                            IsActive = true,
+                            IsDeposit = false,
+                            IsRefund = false,
+                            ReceiptPrefix = "INS",
+                            RequiresCheque = false,
+                            SortOrder = (byte)4,
+                            Title = "اقساط",
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = (byte)5,
+                            AllowInDeposit = true,
+                            AllowInInvoicePayment = false,
+                            Code = "cheque",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            CreatesInstallments = false,
+                            Icon = "📝",
+                            IsActive = true,
+                            IsDeposit = false,
+                            IsRefund = false,
+                            ReceiptPrefix = "CHQ",
+                            RequiresCheque = true,
+                            SortOrder = (byte)5,
+                            Title = "چک",
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = (byte)6,
+                            AllowInDeposit = false,
+                            AllowInInvoicePayment = false,
+                            Code = "deposit",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            CreatesInstallments = false,
+                            Icon = "💰",
+                            IsActive = true,
+                            IsDeposit = true,
+                            IsRefund = false,
+                            ReceiptPrefix = "DEP",
+                            RequiresCheque = false,
+                            SortOrder = (byte)6,
+                            Title = "بیعانه",
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = (byte)7,
+                            AllowInDeposit = false,
+                            AllowInInvoicePayment = false,
+                            Code = "refund",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            CreatesInstallments = false,
+                            Icon = "↩️",
+                            IsActive = true,
+                            IsDeposit = false,
+                            IsRefund = true,
+                            ReceiptPrefix = "RFD",
+                            RequiresCheque = false,
+                            SortOrder = (byte)7,
+                            Title = "بازگشت وجه",
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
+                        });
                 });
 
             modelBuilder.Entity("DentalManager.Domain.Entities.Service", b =>
@@ -2192,6 +2622,17 @@ namespace DentalManager.Infrastructure.Migrations
                     b.Navigation("Service");
                 });
 
+            modelBuilder.Entity("DentalManager.Domain.Entities.ClinicPaymentAccount", b =>
+                {
+                    b.HasOne("DentalManager.Domain.Entities.Bank", "Bank")
+                        .WithMany()
+                        .HasForeignKey("BankId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Bank");
+                });
+
             modelBuilder.Entity("DentalManager.Domain.Entities.Contract", b =>
                 {
                     b.HasOne("DentalManager.Domain.Entities.ApplicationUser", "User")
@@ -2257,11 +2698,19 @@ namespace DentalManager.Infrastructure.Migrations
 
             modelBuilder.Entity("DentalManager.Domain.Entities.PatientCheque", b =>
                 {
+                    b.HasOne("DentalManager.Domain.Entities.Bank", "Bank")
+                        .WithMany()
+                        .HasForeignKey("BankId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("DentalManager.Domain.Entities.PatientFolder", "PatientFolder")
                         .WithMany()
                         .HasForeignKey("PatientFolderId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Bank");
 
                     b.Navigation("PatientFolder");
                 });
@@ -2325,6 +2774,11 @@ namespace DentalManager.Infrastructure.Migrations
                     b.HasOne("DentalManager.Domain.Entities.ClinicPaymentAccount", "Account")
                         .WithMany()
                         .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DentalManager.Domain.Entities.DiscountPreset", "DiscountPreset")
+                        .WithMany()
+                        .HasForeignKey("DiscountPresetId")
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("DentalManager.Domain.Entities.PatientFolder", "PatientFolder")
@@ -2333,9 +2787,52 @@ namespace DentalManager.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("DentalManager.Domain.Entities.PaymentMethod", "PaymentMethod")
+                        .WithMany()
+                        .HasForeignKey("PaymentMethodId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DentalManager.Domain.Entities.PatientCheque", "RelatedCheque")
+                        .WithMany()
+                        .HasForeignKey("RelatedChequeId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("DentalManager.Domain.Entities.PatientInstallment", "RelatedInstallment")
+                        .WithMany()
+                        .HasForeignKey("RelatedInstallmentId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.Navigation("Account");
 
+                    b.Navigation("DiscountPreset");
+
                     b.Navigation("PatientFolder");
+
+                    b.Navigation("PaymentMethod");
+
+                    b.Navigation("RelatedCheque");
+
+                    b.Navigation("RelatedInstallment");
+                });
+
+            modelBuilder.Entity("DentalManager.Domain.Entities.PatientPaymentAllocation", b =>
+                {
+                    b.HasOne("DentalManager.Domain.Entities.PatientInvoice", "Invoice")
+                        .WithMany("Allocations")
+                        .HasForeignKey("PatientInvoiceId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("DentalManager.Domain.Entities.PatientPayment", "Payment")
+                        .WithMany("Allocations")
+                        .HasForeignKey("PatientPaymentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Invoice");
+
+                    b.Navigation("Payment");
                 });
 
             modelBuilder.Entity("DentalManager.Domain.Entities.Service", b =>
@@ -2555,7 +3052,14 @@ namespace DentalManager.Infrastructure.Migrations
 
             modelBuilder.Entity("DentalManager.Domain.Entities.PatientInvoice", b =>
                 {
+                    b.Navigation("Allocations");
+
                     b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("DentalManager.Domain.Entities.PatientPayment", b =>
+                {
+                    b.Navigation("Allocations");
                 });
 
             modelBuilder.Entity("DentalManager.Domain.Entities.Service", b =>
