@@ -71,7 +71,7 @@ app.Use(async (context, next) =>
     await next();
     Console.WriteLine($"⏱️ [{context.Request.Method}] {context.Request.Path} → {sw.ElapsedMilliseconds}ms");
 });
-
+app.UseStaticFiles();
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();

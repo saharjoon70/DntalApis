@@ -53,6 +53,7 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
     public virtual DbSet<DiscountPreset> DiscountPresets => Set<DiscountPreset>();
 
     public virtual DbSet<PatientNote> PatientNotes => Set<PatientNote>();
+    public virtual DbSet<Clinic> Clinics => Set<Clinic>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -86,6 +87,12 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
             entity.Property(e => e.UserName).HasMaxLength(256);
             entity.Property(e => e.Reagent).HasColumnName("reagent");
             entity.Property(e => e.SendSms).HasColumnName("SendSMS");
+            entity.HasIndex(e => e.OfficeId, "IX_AspNetUsers_OfficeId");
+
+            entity.HasOne(e => e.Office)
+                  .WithMany(c => c.Users)
+                  .HasForeignKey(e => e.OfficeId)
+                  .OnDelete(DeleteBehavior.SetNull);
         });
 
         // ---------- UserRole ----------
@@ -761,6 +768,51 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
             );
         });
 
+        // ═══ Clinic (مطب / درمانگاه) ═══
+        modelBuilder.Entity<Clinic>(entity =>
+        {
+            entity.ToTable("Clinics");
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.Name).HasMaxLength(200).IsRequired();
+            entity.Property(e => e.TechnicalManagerName).HasMaxLength(150).IsRequired();
+            entity.Property(e => e.MedicalSystemCode).HasMaxLength(50).IsRequired();
+            entity.Property(e => e.EstablishmentLicenseNo).HasMaxLength(60);
+            entity.Property(e => e.NationalEconomicCode).HasMaxLength(30);
+
+            entity.Property(e => e.Phone).HasMaxLength(30).IsRequired();
+            entity.Property(e => e.Mobile).HasMaxLength(20);
+            entity.Property(e => e.Email).HasMaxLength(150);
+            entity.Property(e => e.Website).HasMaxLength(200);
+
+            entity.Property(e => e.Province).HasMaxLength(80);
+            entity.Property(e => e.City).HasMaxLength(80);
+            entity.Property(e => e.PostalCode).HasMaxLength(15);
+            entity.Property(e => e.Address).HasMaxLength(500).IsRequired();
+            entity.Property(e => e.WorkingHours).HasMaxLength(200);
+            entity.Property(e => e.LogoData).HasColumnType("varbinary(max)");
+            entity.Property(e => e.LogoContentType).HasMaxLength(100);
+
+            entity.HasIndex(e => e.IsActive);
+            entity.Property(e => e.Currency).HasMaxLength(10).IsRequired().HasDefaultValue("IRT");
+            // یک رکورد پیش‌فرض تا سیستم از لحظه اول بدون خطا کار کند
+            var seedDate = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            entity.HasData(new Clinic
+            {
+                Id = 1,
+                Type = ClinicType.PrivateOffice,
+                Name = "کلینیک دندان‌پزشکی",
+                TechnicalManagerName = "",
+                MedicalSystemCode = "",
+                Phone = "",
+                Address = "",
+                IsActive = true,
+                CreatedAt = seedDate,
+                UpdatedAt = seedDate,
+                Currency = "IRT",
+            });
+        });
+        
         OnModelCreatingPartial(modelBuilder);
     }
 

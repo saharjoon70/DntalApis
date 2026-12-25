@@ -30,6 +30,7 @@ public partial class ApplicationUser : IdentityUser
     public string? Education { get; set; }
 
     // ========== رابطه‌ها ==========
+    public virtual Clinic? Office { get; set; }
     public ICollection<TlbRefreshToken> RefreshTokens { get; set; } = new List<TlbRefreshToken>();
     public ICollection<TlbLoginLog> LoginLogs { get; set; } = new List<TlbLoginLog>();
 

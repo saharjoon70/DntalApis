@@ -50,14 +50,13 @@ public class AuthService : IAuthService
         _configuration = configuration;
         _httpContextAccessor = httpContextAccessor;
         _cache = cache;
-    }//
+    }
 
     public async Task<LoginResponseDto> LoginAsync(LoginDto dto, string ipAddress, string userAgent)
     {
         var sw = Stopwatch.StartNew();
 
         var user = await _userManager.FindByNameAsync(dto.Username);
-      
 
         if (user == null)
         {
@@ -79,9 +78,7 @@ public class AuthService : IAuthService
             }
         }
 
-     
         var result = await _signInManager.CheckPasswordSignInAsync(user, dto.Password, lockoutOnFailure: true);
-      
 
         if (result.IsLockedOut)
         {
@@ -95,20 +92,15 @@ public class AuthService : IAuthService
             throw new UnauthorizedAccessException("نام کاربری یا رمز عبور اشتباه است");
         }
 
-   
         await LogLogin(user.Id, ipAddress, userAgent, true, null);
-     
 
-    
         var roles = await _userManager.GetRolesAsync(user);
-       
-
         var role = roles.FirstOrDefault() ?? "User";
         var accessToken = GenerateAccessToken(user, role, dto.RememberMe);
 
-      
         var (refreshToken, refreshExpiresAt) = await GenerateRefreshTokenAsync(
             user.Id, dto.RememberMe, ipAddress, userAgent);
+
         sw.Stop();
         _logger.LogInformation("All Time: {Elapsed} ms", sw.ElapsedMilliseconds);
 
@@ -231,13 +223,18 @@ public class AuthService : IAuthService
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["Jwt:Key"]!));
         var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
-        var claims = new[]
+        var claims = new List<Claim>
         {
             new Claim(ClaimTypes.NameIdentifier, user.Id),
             //new Claim(ClaimTypes.Name, user.UserName ?? ""),
             new Claim(ClaimTypes.Role, role),
             new Claim("FullName", FormatFullName(user))
         };
+
+        if (user.OfficeId.HasValue)
+        {
+            claims.Add(new Claim("officeId", user.OfficeId.Value.ToString()));
+        }
 
         var expireMinutes = rememberMe ? AccessTokenMinutesRememberMe : AccessTokenMinutesDefault;
         var expiresAt = DateTime.UtcNow.AddMinutes(expireMinutes);

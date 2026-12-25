@@ -1,7 +1,9 @@
-﻿using DentalManager.Application.DTOs.Staff;
+﻿using System.Security.Claims;
+using DentalManager.Application.DTOs.Staff;
 using DentalManager.Application.Interfaces;
 using DentalManager.Domain.Entities;
 using DentalManager.Infrastructure.Data;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,12 +14,18 @@ public class StaffService : IStaffService
     private readonly DentalContext _ctx;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly ISmsService _sms;
+    private readonly IHttpContextAccessor _httpContextAccessor;
 
-    public StaffService(DentalContext ctx, UserManager<ApplicationUser> userManager, ISmsService sms)
+    public StaffService(
+        DentalContext ctx,
+        UserManager<ApplicationUser> userManager,
+        ISmsService sms,
+        IHttpContextAccessor httpContextAccessor)
     {
         _ctx = ctx;
         _userManager = userManager;
         _sms = sms;
+        _httpContextAccessor = httpContextAccessor;
     }
 
     // ==================== GetList ====================
@@ -30,6 +38,10 @@ public class StaffService : IStaffService
             .Include(u => u.UserRoles).ThenInclude(ur => ur.Role)
             .AsNoTracking()
             .AsQueryable();
+
+        var currentOfficeId = GetCurrentOfficeId();
+        if (currentOfficeId.HasValue)
+            query = query.Where(u => u.OfficeId == currentOfficeId.Value);
 
         if (!string.IsNullOrWhiteSpace(q.Search))
         {
@@ -217,6 +229,7 @@ public class StaffService : IStaffService
 
         await _userManager.DeleteAsync(user);
     }
+
     public async Task<int> BulkDeleteAsync(IEnumerable<string> ids, CancellationToken ct = default)
     {
         var count = 0;
@@ -258,11 +271,21 @@ public class StaffService : IStaffService
 
     // ==================== Helpers ====================
 
+    private int? GetCurrentOfficeId()
+    {
+        var claimValue = _httpContextAccessor.HttpContext?.User?.FindFirstValue("officeId");
+        return int.TryParse(claimValue, out var officeId) ? officeId : null;
+    }
+
     private async Task<(ApplicationUser User, string Password)> CreateUserBaseAsync(
         string firstName, string lastName, string phone, string? nationalCode,
         DateTime? birthDate, bool gender, string? email, string? address,
         string? passwordFromDto, string roleKey, CancellationToken ct)
     {
+        var currentOfficeId = GetCurrentOfficeId();
+        if (!currentOfficeId.HasValue)
+            throw new InvalidOperationException("مطب یا کلینیک کاربر جاری مشخص نیست.");
+
         var (userName, generatedPassword) = await GenerateUsernameAndPasswordAsync(phone, roleKey, ct);
 
         var effectivePassword = !string.IsNullOrWhiteSpace(passwordFromDto)
@@ -280,6 +303,7 @@ public class StaffService : IStaffService
             BirthDate = birthDate,
             Gender = gender,
             Address = address,
+            OfficeId = currentOfficeId.Value, // ارث‌بری خودکار از مدیر لاگین‌شده
             IsActive = true,
             RegisterDate = DateTime.UtcNow,
             EmailConfirmed = true,
@@ -293,9 +317,6 @@ public class StaffService : IStaffService
                 ? string.Join(" | ", result.Errors.Select(e => $"{e.Code}: {e.Description}"))
                 : "No errors reported (database constraint?)";
 
-            //_logger.LogError("CreateUser FAILED for '{UserName}' phone='{Phone}': {Errors}",
-            //    userName, phone, errors);
-
             throw new InvalidOperationException($"Create user failed for '{userName}': {errors}");
         }
 
@@ -303,21 +324,19 @@ public class StaffService : IStaffService
     }
 
     /// <summary>
-    /// Username: prefix + شماره ترتیبی (مثلاً d1, e2)
+    /// Username: prefix + شماره ترتیبی (مثلاً doc1, emp2)
     /// Password: prefix + ۴ رقم آخر موبایل (مثلاً d6789)
     /// </summary>
     private async Task<(string Username, string Password)> GenerateUsernameAndPasswordAsync(
-     string phone, string roleKey, CancellationToken ct)
+        string phone, string roleKey, CancellationToken ct)
     {
-        // prefix بر اساس نقش
         var (usernamePrefix, passwordPrefix) = roleKey switch
         {
             "doctor" => ("doc", "d"),
             "admin" => ("admin", "a"),
-            _ => ("emp", "e")     // employee
+            _ => ("emp", "e")
         };
 
-        // پیدا کردن بزرگ‌ترین شماره موجود با این prefix
         var existing = await _ctx.AppUsers
             .Where(u => u.UserName != null && u.UserName.StartsWith(usernamePrefix))
             .Select(u => u.UserName!)
@@ -333,7 +352,6 @@ public class StaffService : IStaffService
 
         var username = $"{usernamePrefix}{max + 1}";
 
-        // پسورد = حرف + ۴ رقم آخر موبایل
         var digits = new string(phone.Where(char.IsDigit).ToArray());
         if (digits.Length < 4)
             throw new InvalidOperationException("شماره موبایل حداقل باید ۴ رقم داشته باشد");
