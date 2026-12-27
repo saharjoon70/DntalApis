@@ -26,6 +26,7 @@ public static class ServiceRegistration
         services.AddScoped<IPatientNoteService, PatientNoteService>();
         services.AddScoped<IDiscountPresetService, DiscountPresetService>();
         services.AddScoped<IClinicSettingsService, ClinicSettingsService>();
+        services.AddScoped<ILicenseService, LicenseService>();
         // ========== Repository ها ==========
 
 

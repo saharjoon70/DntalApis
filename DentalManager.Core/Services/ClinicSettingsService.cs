@@ -9,16 +9,25 @@ namespace DentalManager.Core.Services;
 public class ClinicSettingsService : IClinicSettingsService
 {
     private readonly DentalContext _ctx;
+
     private static readonly HashSet<string> AllowedExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         ".png", ".jpg", ".jpeg", ".webp"
     };
+
+    private static readonly HashSet<string> AllowedImageTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "image/png", "image/jpeg", "image/webp"
+    };
+
     private static readonly HashSet<string> AllowedCurrencies = new(StringComparer.OrdinalIgnoreCase)
     {
         "IRT", "IRR"
     };
-    private const long MinLogoBytes = 5 * 1024;   // 5 KB
-    private const long MaxLogoBytes = 300 * 1024; // 300 KB
+
+    private const long MinLogoBytes = 5 * 1024;            // 5 KB
+    private const long MaxLogoBytes = 300 * 1024;          // 300 KB
+    private const long MaxSignatureSizeBytes = 500 * 1024; // 500 KB
 
     public ClinicSettingsService(DentalContext ctx) => _ctx = ctx;
 
@@ -141,6 +150,97 @@ public class ClinicSettingsService : IClinicSettingsService
         await _ctx.SaveChangesAsync(ct);
     }
 
+    public async Task<string> UploadSignatureAsync(
+        int clinicId,
+        Stream fileStream,
+        string fileName,
+        string contentType,
+        long fileSize,
+        CancellationToken ct = default)
+    {
+        var clinic = await _ctx.Clinics.FirstOrDefaultAsync(c => c.Id == clinicId, ct)
+            ?? throw new KeyNotFoundException("مطب یا کلینیک مورد نظر یافت نشد.");
+
+        var (bytes, mime) = await ReadAndValidateImageAsync(fileStream, fileName, contentType, fileSize, ct);
+        clinic.SignatureImage = bytes;
+        clinic.SignatureContentType = mime;
+        clinic.UpdatedAt = DateTime.UtcNow;
+        await _ctx.SaveChangesAsync(ct);
+
+        return BuildLogoDataUrl(bytes, mime)!;
+    }
+
+    public async Task DeleteSignatureAsync(int clinicId, CancellationToken ct = default)
+    {
+        var clinic = await _ctx.Clinics.FirstOrDefaultAsync(c => c.Id == clinicId, ct)
+            ?? throw new KeyNotFoundException("مطب یا کلینیک مورد نظر یافت نشد.");
+
+        clinic.SignatureImage = null;
+        clinic.SignatureContentType = null;
+        clinic.UpdatedAt = DateTime.UtcNow;
+        await _ctx.SaveChangesAsync(ct);
+    }
+
+    public async Task<string> UploadStampAsync(
+        int clinicId,
+        Stream fileStream,
+        string fileName,
+        string contentType,
+        long fileSize,
+        CancellationToken ct = default)
+    {
+        var clinic = await _ctx.Clinics.FirstOrDefaultAsync(c => c.Id == clinicId, ct)
+            ?? throw new KeyNotFoundException("مطب یا کلینیک مورد نظر یافت نشد.");
+
+        var (bytes, mime) = await ReadAndValidateImageAsync(fileStream, fileName, contentType, fileSize, ct);
+        clinic.StampImage = bytes;
+        clinic.StampContentType = mime;
+        clinic.UpdatedAt = DateTime.UtcNow;
+        await _ctx.SaveChangesAsync(ct);
+
+        return BuildLogoDataUrl(bytes, mime)!;
+    }
+
+    public async Task DeleteStampAsync(int clinicId, CancellationToken ct = default)
+    {
+        var clinic = await _ctx.Clinics.FirstOrDefaultAsync(c => c.Id == clinicId, ct)
+            ?? throw new KeyNotFoundException("مطب یا کلینیک مورد نظر یافت نشد.");
+
+        clinic.StampImage = null;
+        clinic.StampContentType = null;
+        clinic.UpdatedAt = DateTime.UtcNow;
+        await _ctx.SaveChangesAsync(ct);
+    }
+
+    private static async Task<(byte[] Bytes, string ContentType)> ReadAndValidateImageAsync(
+        Stream fileStream,
+        string fileName,
+        string contentType,
+        long fileSize,
+        CancellationToken ct)
+    {
+        if (fileSize <= 0)
+            throw new ArgumentException("فایل تصویری انتخاب نشده است.");
+
+        if (fileSize > MaxSignatureSizeBytes)
+            throw new ArgumentException("حجم تصویر نباید بیشتر از ۵۰۰ کیلوبایت باشد.");
+
+        var ext = Path.GetExtension(fileName);
+        if (string.IsNullOrWhiteSpace(ext) || !AllowedExtensions.Contains(ext))
+            throw new ArgumentException("فقط فرمت‌های PNG، JPG، JPEG و WebP مجاز هستند.");
+
+        var mime = string.IsNullOrWhiteSpace(contentType)
+            ? GetContentTypeFromExtension(ext)
+            : contentType;
+
+        if (!AllowedImageTypes.Contains(mime))
+            throw new ArgumentException("فقط فرمت‌های PNG، JPG و WebP مجاز هستند.");
+
+        await using var ms = new MemoryStream();
+        await fileStream.CopyToAsync(ms, ct);
+        return (ms.ToArray(), mime);
+    }
+
     private static string? BuildLogoDataUrl(byte[]? data, string? contentType)
     {
         if (data == null || data.Length == 0) return null;
@@ -178,6 +278,8 @@ public class ClinicSettingsService : IClinicSettingsService
         WorkingHours = c.WorkingHours,
         Currency = string.IsNullOrWhiteSpace(c.Currency) ? "IRT" : c.Currency,
         LogoUrl = BuildLogoDataUrl(c.LogoData, c.LogoContentType),
+        SignatureUrl = BuildLogoDataUrl(c.SignatureImage, c.SignatureContentType),
+        StampUrl = BuildLogoDataUrl(c.StampImage, c.StampContentType),
         IsActive = c.IsActive
     };
 }

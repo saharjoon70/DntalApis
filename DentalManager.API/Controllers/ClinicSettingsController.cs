@@ -118,4 +118,53 @@ public class ClinicSettingsController : ControllerBase
             return NotFound(new { message = ex.Message });
         }
     }
+
+    [HttpPost("{id:int}/signature")]
+    public async Task<ActionResult<object>> UploadSignature(int id, IFormFile file, CancellationToken ct)
+    {
+        if (file == null || file.Length == 0)
+            return BadRequest(new { message = "فایل تصویری انتخاب نشده است." });
+
+        try
+        {
+            await using var stream = file.OpenReadStream();
+            var url = await _service.UploadSignatureAsync(
+                id, stream, file.FileName, file.ContentType, file.Length, ct);
+            return Ok(new { signatureUrl = url });
+        }
+        catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
+        catch (KeyNotFoundException ex) { return NotFound(new { message = ex.Message }); }
+    }
+
+    [HttpDelete("{id:int}/signature")]
+    public async Task<IActionResult> DeleteSignature(int id, CancellationToken ct)
+    {
+        await _service.DeleteSignatureAsync(id, ct);
+        return NoContent();
+    }
+
+    [HttpPost("{id:int}/stamp")]
+    public async Task<ActionResult<object>> UploadStamp(int id, IFormFile file, CancellationToken ct)
+    {
+        if (file == null || file.Length == 0)
+            return BadRequest(new { message = "فایل تصویری انتخاب نشده است." });
+
+        try
+        {
+            await using var stream = file.OpenReadStream();
+            var url = await _service.UploadStampAsync(
+                id, stream, file.FileName, file.ContentType, file.Length, ct);
+            return Ok(new { stampUrl = url });
+        }
+        catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
+        catch (KeyNotFoundException ex) { return NotFound(new { message = ex.Message }); }
+    }
+
+    [HttpDelete("{id:int}/stamp")]
+    public async Task<IActionResult> DeleteStamp(int id, CancellationToken ct)
+    {
+        await _service.DeleteStampAsync(id, ct);
+        return NoContent();
+    }
+
 }

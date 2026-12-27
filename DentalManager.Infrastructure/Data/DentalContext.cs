@@ -53,6 +53,7 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
     public virtual DbSet<DiscountPreset> DiscountPresets => Set<DiscountPreset>();
 
     public virtual DbSet<PatientNote> PatientNotes => Set<PatientNote>();
+    public virtual DbSet<ClinicSubscription> ClinicSubscriptions { get; set; }
     public virtual DbSet<Clinic> Clinics => Set<Clinic>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -812,7 +813,72 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
                 Currency = "IRT",
             });
         });
-        
+
+        modelBuilder.Entity<ClinicSubscription>(entity =>
+        {
+            entity.ToTable("ClinicSubscriptions");
+
+            entity.HasKey(x => x.Id);
+
+            // هر مطب فقط یک رکورد اشتراک فعال داشته باشد
+            entity.HasIndex(x => x.OfficeId)
+                  .IsUnique();
+
+            // کلید لایسنس یکتا باشد
+            entity.HasIndex(x => x.LicenseKey)
+                  .IsUnique();
+
+            entity.Property(x => x.PlanName)
+                  .IsRequired()
+                  .HasMaxLength(100);
+
+            entity.Property(x => x.LicenseKey)
+                  .IsRequired()
+                  .HasMaxLength(120);
+
+            entity.Property(x => x.HardwareId)
+                  .HasMaxLength(200);
+
+            entity.Property(x => x.SignatureHash)
+                  .HasMaxLength(1000);
+
+            entity.Property(x => x.Notes)
+                  .HasMaxLength(1000);
+
+            entity.Property(x => x.GracePeriodDays)
+                  .HasDefaultValue(7);
+
+            entity.Property(x => x.MaxDoctors)
+                  .HasDefaultValue(1);
+
+            entity.Property(x => x.MaxBranches)
+                  .HasDefaultValue(1);
+
+            entity.Property(x => x.StorageLimitMb)
+                  .HasDefaultValue(3072L);
+
+            entity.Property(x => x.UsedStorageMb)
+                  .HasDefaultValue(0L);
+
+            entity.Property(x => x.VerificationIntervalDays)
+                  .HasDefaultValue(14);
+
+            entity.Property(x => x.IsSuspended)
+                  .HasDefaultValue(false);
+
+            entity.Property(x => x.AutoRenew)
+                  .HasDefaultValue(false);
+
+            entity.Property(x => x.UpdatedAt)
+                  .HasDefaultValueSql("GETUTCDATE()");
+            // رابطه یک‌به‌یک با جدول Clinics از طریق OfficeId
+            entity.HasOne(x => x.Clinic)
+                  .WithOne(c => c.Subscription)
+                  .HasForeignKey<ClinicSubscription>(x => x.OfficeId)
+                  .HasPrincipalKey<Clinic>(c => c.Id)
+                  .OnDelete(DeleteBehavior.Restrict);
+        });
+      
         OnModelCreatingPartial(modelBuilder);
     }
 

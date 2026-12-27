@@ -588,6 +588,20 @@ namespace DentalManager.Infrastructure.Migrations
                         .HasMaxLength(80)
                         .HasColumnType("nvarchar(80)");
 
+                    b.Property<string>("SignatureContentType")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<byte[]>("SignatureImage")
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<string>("StampContentType")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<byte[]>("StampImage")
+                        .HasColumnType("varbinary(max)");
+
                     b.Property<string>("TechnicalManagerName")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -674,6 +688,128 @@ namespace DentalManager.Infrastructure.Migrations
                     b.HasIndex("Type", "IsActive");
 
                     b.ToTable("ClinicPaymentAccounts", (string)null);
+                });
+
+            modelBuilder.Entity("DentalManager.Domain.Entities.ClinicSubscription", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("AutoRenew")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<byte>("BillingModel")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte>("DeploymentMode")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime>("EndDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("GracePeriodDays")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(7);
+
+                    b.Property<string>("HardwareId")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<bool>("HasDoctorCommission")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("HasInventoryAndReports")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("HasMultiBranchPanel")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("HasSmsReminder")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsSuspended")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<DateTime?>("LastRecordedActivityAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("LastVerifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("LicenseKey")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<int>("MaxBranches")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
+                    b.Property<int>("MaxDoctors")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("OfficeId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PlanName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<byte>("PlanTier")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("SignatureHash")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime>("StartDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<long>("StorageLimitMb")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(3072L);
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<long>("UsedStorageMb")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L);
+
+                    b.Property<int>("VerificationIntervalDays")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(14);
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LicenseKey")
+                        .IsUnique();
+
+                    b.HasIndex("OfficeId")
+                        .IsUnique();
+
+                    b.ToTable("ClinicSubscriptions", (string)null);
                 });
 
             modelBuilder.Entity("DentalManager.Domain.Entities.Contract", b =>
@@ -2761,6 +2897,17 @@ namespace DentalManager.Infrastructure.Migrations
                     b.Navigation("Bank");
                 });
 
+            modelBuilder.Entity("DentalManager.Domain.Entities.ClinicSubscription", b =>
+                {
+                    b.HasOne("DentalManager.Domain.Entities.Clinic", "Clinic")
+                        .WithOne("Subscription")
+                        .HasForeignKey("DentalManager.Domain.Entities.ClinicSubscription", "OfficeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Clinic");
+                });
+
             modelBuilder.Entity("DentalManager.Domain.Entities.Contract", b =>
                 {
                     b.HasOne("DentalManager.Domain.Entities.ApplicationUser", "User")
@@ -3165,6 +3312,8 @@ namespace DentalManager.Infrastructure.Migrations
 
             modelBuilder.Entity("DentalManager.Domain.Entities.Clinic", b =>
                 {
+                    b.Navigation("Subscription");
+
                     b.Navigation("Users");
                 });
 

@@ -9,4 +9,26 @@ public interface IClinicSettingsService
     Task<string> UpdateCurrencyAsync(int clinicId, string currency, CancellationToken ct = default);
     Task<string> UploadLogoAsync(int clinicId, Stream fileStream, string fileName, string contentType, long fileSize, CancellationToken ct = default);
     Task DeleteLogoAsync(int clinicId, CancellationToken ct = default);
+    Task<string> UploadSignatureAsync(
+     int clinicId,
+     Stream fileStream,
+     string fileName,
+     string contentType,
+     long fileSize,
+     CancellationToken ct = default);
+
+    Task DeleteSignatureAsync(int clinicId, CancellationToken ct = default);
+
+    Task<string> UploadStampAsync(
+        int clinicId,
+        Stream fileStream,
+        string fileName,
+        string contentType,
+        long fileSize,
+        CancellationToken ct = default);
+
+    Task DeleteStampAsync(int clinicId, CancellationToken ct = default);
+
+
+
 }

@@ -1,4 +1,6 @@
-﻿namespace DentalManager.Domain.Entities;
+﻿using System.ComponentModel.DataAnnotations;
+
+namespace DentalManager.Domain.Entities;
 
 public enum ClinicType : byte
 {
@@ -33,9 +35,17 @@ public class Clinic
     public byte[]? LogoData { get; set; }
     public string? LogoContentType { get; set; }
     public bool IsActive { get; set; } = true;
+    public byte[]? SignatureImage { get; set; }
+    [MaxLength(50)]
+    public string? SignatureContentType { get; set; }
+
+    public byte[]? StampImage { get; set; }
+    [MaxLength(50)]
+    public string? StampContentType { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
     public virtual ICollection<ApplicationUser> Users { get; set; } = new List<ApplicationUser>();
+    public ClinicSubscription? Subscription { get; set; }
 }

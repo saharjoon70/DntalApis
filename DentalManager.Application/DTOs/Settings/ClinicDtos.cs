@@ -23,6 +23,8 @@ public class ClinicDto
     public string Currency { get; set; } = "IRT";
     public string? LogoUrl { get; set; }
     public bool IsActive { get; set; }
+    public string? SignatureUrl { get; set; }
+    public string? StampUrl { get; set; }
 }
 
 public class UpdateClinicDto
