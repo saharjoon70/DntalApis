@@ -1984,6 +1984,79 @@ namespace DentalManager.Infrastructure.Migrations
                     b.ToTable("PatientPaymentAllocations", (string)null);
                 });
 
+            modelBuilder.Entity("DentalManager.Domain.Entities.PatientRadiograph", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("DateLabel")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Doctor")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("ExternalUrl")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("ImageUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<long?>("OriginalSizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("PatientFolderId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Stage")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("TimeLabel")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("ToothNo")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PatientFolderId", "CreatedAt");
+
+                    b.ToTable("PatientRadiographs", (string)null);
+                });
+
             modelBuilder.Entity("DentalManager.Domain.Entities.PaymentMethod", b =>
                 {
                     b.Property<byte>("Id")
@@ -3110,6 +3183,17 @@ namespace DentalManager.Infrastructure.Migrations
                     b.Navigation("Payment");
                 });
 
+            modelBuilder.Entity("DentalManager.Domain.Entities.PatientRadiograph", b =>
+                {
+                    b.HasOne("DentalManager.Domain.Entities.PatientFolder", "PatientFolder")
+                        .WithMany("Radiographs")
+                        .HasForeignKey("PatientFolderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("PatientFolder");
+                });
+
             modelBuilder.Entity("DentalManager.Domain.Entities.Service", b =>
                 {
                     b.HasOne("DentalManager.Domain.Entities.ServiceCategory", "Category")
@@ -3330,6 +3414,8 @@ namespace DentalManager.Infrastructure.Migrations
             modelBuilder.Entity("DentalManager.Domain.Entities.PatientFolder", b =>
                 {
                     b.Navigation("Appointments");
+
+                    b.Navigation("Radiographs");
                 });
 
             modelBuilder.Entity("DentalManager.Domain.Entities.PatientInvoice", b =>

@@ -1,5 +1,6 @@
 ﻿using DentalManager.Application.Interfaces;
 using DentalManager.Core.Services;
+using DentalManager.Domain.Entities;
 
 
 namespace DentalManager.API.Extensions;
@@ -27,6 +28,7 @@ public static class ServiceRegistration
         services.AddScoped<IDiscountPresetService, DiscountPresetService>();
         services.AddScoped<IClinicSettingsService, ClinicSettingsService>();
         services.AddScoped<ILicenseService, LicenseService>();
+        services.AddScoped<IRadiologyService, RadiologyService>();
         // ========== Repository ها ==========
 
 

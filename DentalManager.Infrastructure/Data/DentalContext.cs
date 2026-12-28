@@ -1,4 +1,5 @@
 ﻿using DentalManager.Application.Interfaces;
+
 using DentalManager.Domain.Entities;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -54,6 +55,7 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
 
     public virtual DbSet<PatientNote> PatientNotes => Set<PatientNote>();
     public virtual DbSet<ClinicSubscription> ClinicSubscriptions { get; set; }
+    public virtual DbSet<PatientRadiograph> PatientRadiographs => Set<PatientRadiograph>();
     public virtual DbSet<Clinic> Clinics => Set<Clinic>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -878,7 +880,30 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
                   .HasPrincipalKey<Clinic>(c => c.Id)
                   .OnDelete(DeleteBehavior.Restrict);
         });
-      
+        // ═══ PatientRadiograph ═══
+        modelBuilder.Entity<PatientRadiograph>(entity =>
+        {
+            entity.ToTable("PatientRadiographs");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Title).HasMaxLength(200).IsRequired();
+            entity.Property(e => e.Type).HasMaxLength(30).IsRequired();
+            entity.Property(e => e.Stage).HasMaxLength(30).IsRequired();
+            entity.Property(e => e.ToothNo).HasMaxLength(20);
+            entity.Property(e => e.Doctor).HasMaxLength(120).IsRequired();
+            entity.Property(e => e.Note).HasMaxLength(500);
+            entity.Property(e => e.DateLabel).HasMaxLength(30).IsRequired();
+            entity.Property(e => e.TimeLabel).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.ImageUrl).HasMaxLength(500);
+            entity.Property(e => e.ExternalUrl).HasMaxLength(1000);
+
+            entity.HasIndex(e => new { e.PatientFolderId, e.CreatedAt });
+
+            entity.HasOne(e => e.PatientFolder)
+                  .WithMany(p => p.Radiographs)
+                  .HasForeignKey(e => e.PatientFolderId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
         OnModelCreatingPartial(modelBuilder);
     }
 
