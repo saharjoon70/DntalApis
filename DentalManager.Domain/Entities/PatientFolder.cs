@@ -44,5 +44,6 @@ public class PatientFolder
     public virtual InsuranceContract? InsuranceContract { get; set; }   // ⭐
     public virtual ICollection<Appointment> Appointments { get; set; } = new List<Appointment>();
     public virtual ICollection<PatientRadiograph> Radiographs { get; set; } = new List<PatientRadiograph>();
+    public virtual ICollection<PatientConsent> Consents { get; set; } = new List<PatientConsent>();
 
 }

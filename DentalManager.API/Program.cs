@@ -1,4 +1,6 @@
 ﻿using DentalManager.API.Extensions;
+using DentalManager.Application.Interfaces;
+using DentalManager.Core.Services;
 using DentalManager.Domain.Entities;
 using DentalManager.Infrastructure.Data;
 using Microsoft.AspNetCore.Identity;
@@ -49,6 +51,7 @@ builder.Services.AddSwaggerGen();
 builder.Services.AddSwaggerWithJwt();
 builder.Services.AddJwtAuthentication(builder.Configuration);
 builder.Services.AddMemoryCache();
+builder.Services.AddScoped<IConsentService, ConsentService>();
 
 // ========== Pipeline ==========
 var app = builder.Build();

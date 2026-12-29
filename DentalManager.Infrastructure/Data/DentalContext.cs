@@ -57,6 +57,7 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
     public virtual DbSet<ClinicSubscription> ClinicSubscriptions { get; set; }
     public virtual DbSet<PatientRadiograph> PatientRadiographs => Set<PatientRadiograph>();
     public virtual DbSet<Clinic> Clinics => Set<Clinic>();
+    public virtual DbSet<PatientConsent> PatientConsents => Set<PatientConsent>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -904,6 +905,43 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
                   .OnDelete(DeleteBehavior.Cascade);
         });
 
+        // ═══ PatientConsent ═══
+        modelBuilder.Entity<PatientConsent>(entity =>
+        {
+            entity.ToTable("PatientConsents");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Title).HasMaxLength(250).IsRequired();
+            entity.Property(e => e.TemplateKeysJson).HasMaxLength(500).IsRequired();
+            entity.Property(e => e.ToothNo).HasMaxLength(50);
+            entity.Property(e => e.DoctorName).HasMaxLength(150).IsRequired();
+            entity.Property(e => e.DateLabel).HasMaxLength(30).IsRequired();
+            entity.Property(e => e.TimeLabel).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.SignerRole).HasMaxLength(30).IsRequired();
+            entity.Property(e => e.SignerName).HasMaxLength(150).IsRequired();
+            entity.Property(e => e.SignerNationalCode).HasMaxLength(20);
+            entity.Property(e => e.SignerRelation).HasMaxLength(80);
+            entity.Property(e => e.WitnessName).HasMaxLength(150);
+            entity.Property(e => e.WitnessRelation).HasMaxLength(80);
+            entity.Property(e => e.MedicalSnapshot).HasMaxLength(1000);
+            entity.Property(e => e.Status).HasMaxLength(30).IsRequired();
+            entity.Property(e => e.Method).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.Text).IsRequired();
+            entity.Property(e => e.SignatureUrl).HasMaxLength(500);
+            entity.Property(e => e.ScanUrl).HasMaxLength(500);
+            entity.Property(e => e.BinderNote).HasMaxLength(300);
+
+            entity.HasIndex(e => new { e.PatientFolderId, e.CreatedAt });
+
+            entity.HasOne(e => e.PatientFolder)
+                  .WithMany(p => p.Consents)
+                  .HasForeignKey(e => e.PatientFolderId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.Doctor)
+                  .WithMany()
+                  .HasForeignKey(e => e.DoctorId)
+                  .OnDelete(DeleteBehavior.SetNull);
+        });
         OnModelCreatingPartial(modelBuilder);
     }
 
