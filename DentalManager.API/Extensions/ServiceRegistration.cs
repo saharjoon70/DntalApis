@@ -1,4 +1,5 @@
-﻿using DentalManager.Application.Interfaces;
+﻿using DentalManager.API.Services;
+using DentalManager.Application.Interfaces;
 using DentalManager.Core.Services;
 using DentalManager.Domain.Entities;
 
@@ -29,6 +30,10 @@ public static class ServiceRegistration
         services.AddScoped<IClinicSettingsService, ClinicSettingsService>();
         services.AddScoped<ILicenseService, LicenseService>();
         services.AddScoped<IRadiologyService, RadiologyService>();
+        services.AddSingleton<BackupScheduleSignal>();
+        services.AddScoped<IBackupService, BackupService>();
+        services.AddHostedService<AutoBackupBackgroundService>();
+        services.AddScoped<IConsentService, ConsentService>();
         // ========== Repository ها ==========
 
 

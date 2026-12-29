@@ -58,6 +58,8 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
     public virtual DbSet<PatientRadiograph> PatientRadiographs => Set<PatientRadiograph>();
     public virtual DbSet<Clinic> Clinics => Set<Clinic>();
     public virtual DbSet<PatientConsent> PatientConsents => Set<PatientConsent>();
+    public virtual DbSet<BackupRecord> BackupRecords => Set<BackupRecord>();
+    public virtual DbSet<BackupSetting> BackupSettings => Set<BackupSetting>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -941,6 +943,43 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
                   .WithMany()
                   .HasForeignKey(e => e.DoctorId)
                   .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // ═══ BackupRecord ═══
+        modelBuilder.Entity<BackupRecord>(entity =>
+        {
+            entity.ToTable("BackupRecords");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.FileName).HasMaxLength(200).IsRequired();
+            entity.Property(e => e.Type).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.DateTimeLabel).HasMaxLength(50).IsRequired();
+            entity.Property(e => e.StoragePath).HasMaxLength(500).IsRequired();
+            entity.Property(e => e.Status).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.ErrorMessage).HasMaxLength(1000);
+            entity.HasIndex(e => e.CreatedAt);
+        });
+
+        // ═══ BackupSetting ═══
+        modelBuilder.Entity<BackupSetting>(entity =>
+        {
+            entity.ToTable("BackupSettings");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Frequency).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.Time).HasMaxLength(10).IsRequired();
+
+            entity.HasData(new BackupSetting
+            {
+                Id = 1,
+                Enabled = false,
+                Frequency = "daily",
+                Time = "23:00",
+                DayOfWeek = 0,
+                DayOfMonth = 1,
+                MaxBackups = 10,
+                IncludeMedia = true,
+                UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)
+            });
         });
         OnModelCreatingPartial(modelBuilder);
     }

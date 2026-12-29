@@ -51,7 +51,7 @@ builder.Services.AddSwaggerGen();
 builder.Services.AddSwaggerWithJwt();
 builder.Services.AddJwtAuthentication(builder.Configuration);
 builder.Services.AddMemoryCache();
-builder.Services.AddScoped<IConsentService, ConsentService>();
+
 
 // ========== Pipeline ==========
 var app = builder.Build();
