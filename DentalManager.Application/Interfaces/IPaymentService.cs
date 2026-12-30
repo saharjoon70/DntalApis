@@ -33,4 +33,12 @@ public interface IPaymentService
     Task DeletePaymentMethodAsync(byte id, CancellationToken ct = default);
 
     Task SyncPatientInvoicesAsync(long patientId, CancellationToken ct = default);
+
+    // ═══ صندوق کلینیک (گزارش‌ها و عملیات خارج از پرونده) ═══
+    Task<CashierSummaryDto> GetCashierSummaryAsync(CancellationToken ct = default);
+    Task<CashierTransactionsResultDto> GetTransactionsAsync(CashierTransactionQueryDto q, CancellationToken ct = default);
+    Task<CashierDebtorsResultDto> GetDebtorsAsync(string? search, int page = 1, int pageSize = 20, CancellationToken ct = default);
+    Task<CashierChequesResultDto> GetAllChequesAsync(string? search, ChequeStatus? status, int page = 1, int pageSize = 20, CancellationToken ct = default);
+    Task<CashierInstallmentsResultDto> GetAllInstallmentsAsync(string? search, InstallmentStatus? status, int page = 1, int pageSize = 20, CancellationToken ct = default);
+    Task<List<AppNotificationDto>> GetFinancialNotificationsAsync(string? role, CancellationToken ct = default);
 }

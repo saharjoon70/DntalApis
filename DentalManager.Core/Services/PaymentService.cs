@@ -855,4 +855,706 @@ public class PaymentService : IPaymentService
         Type = a.Type,
         IsDefault = a.IsDefault
     };
+
+    // ═══════════════════════════════════════════════
+    // صندوق کلینیک (گزارش‌ها و عملیات خارج از پرونده)
+    // ═══════════════════════════════════════════════
+    public async Task<CashierSummaryDto> GetCashierSummaryAsync(CancellationToken ct = default)
+    {
+        var nowLocal = DateTimeOffset.Now;
+        var todayStartUtc = new DateTimeOffset(nowLocal.Date, nowLocal.Offset).UtcDateTime;
+        var tomorrowStartUtc = new DateTimeOffset(nowLocal.Date.AddDays(1), nowLocal.Offset).UtcDateTime;
+
+        // ۱. دریافت و بازگشت امروز به تفکیک روش پرداخت (۱ کوئری)
+        var todayByMethod = await _ctx.PatientPayments
+            .AsNoTracking()
+            .Where(p => p.PaidAt >= todayStartUtc && p.PaidAt < tomorrowStartUtc)
+            .GroupBy(p => new
+            {
+                p.PaymentMethodId,
+                p.PaymentMethod.Code,
+                p.PaymentMethod.Title,
+                p.PaymentMethod.Icon,
+                p.PaymentMethod.IsRefund
+            })
+            .Select(g => new
+            {
+                g.Key.PaymentMethodId,
+                g.Key.Code,
+                g.Key.Title,
+                g.Key.Icon,
+                g.Key.IsRefund,
+                Count = g.Count(),
+                Total = g.Sum(x => x.Amount),
+                Discount = g.Sum(x => x.Discount ?? 0m)
+            })
+            .ToListAsync(ct);
+
+        var totalToday = todayByMethod.Where(x => !x.IsRefund).Sum(x => x.Total);
+        var countToday = todayByMethod.Where(x => !x.IsRefund).Sum(x => x.Count);
+        var refundTotalToday = todayByMethod.Where(x => x.IsRefund).Sum(x => x.Total);
+        var refundCountToday = todayByMethod.Where(x => x.IsRefund).Sum(x => x.Count);
+        var discountToday = todayByMethod.Sum(x => x.Discount);
+
+        // ۲. بیعانه‌های ثبت‌شده
+        var depositStats = await _ctx.PatientPayments
+            .AsNoTracking()
+            .Where(p => p.PaymentMethod.IsDeposit)
+            .GroupBy(_ => 1)
+            .Select(g => new
+            {
+                Count = g.Count(),
+                Total = g.Sum(x => x.Amount)
+            })
+            .FirstOrDefaultAsync(ct);
+
+        // ۳. بدهکاران (بیمارانی که فاکتور با مانده > 0 دارند)
+        var debtorsCount = await _ctx.PatientInvoices
+            .AsNoTracking()
+            .Where(i => i.RemainingAmount > 0m)
+            .Select(i => i.PatientFolderId)
+            .Distinct()
+            .CountAsync(ct);
+
+        var totalDebtAmount = await _ctx.PatientInvoices
+            .AsNoTracking()
+            .Where(i => i.RemainingAmount > 0m)
+            .SumAsync(i => (decimal?)i.RemainingAmount, ct) ?? 0m;
+
+        // ۴. چک‌های در انتظار وصول
+        var chequeStats = await _ctx.PatientCheques
+            .AsNoTracking()
+            .Where(c => c.Status == ChequeStatus.Pending)
+            .GroupBy(_ => 1)
+            .Select(g => new
+            {
+                Count = g.Count(),
+                Amount = g.Sum(x => x.Amount)
+            })
+            .FirstOrDefaultAsync(ct);
+
+        // ۵. اقساط در انتظار / معوق
+        var instStats = await _ctx.PatientInstallments
+            .AsNoTracking()
+            .Where(i => i.Status == InstallmentStatus.Pending || i.Status == InstallmentStatus.Overdue)
+            .GroupBy(_ => 1)
+            .Select(g => new
+            {
+                PendingCount = g.Sum(x => x.Status == InstallmentStatus.Pending ? 1 : 0),
+                OverdueCount = g.Sum(x => x.Status == InstallmentStatus.Overdue ? 1 : 0),
+                Amount = g.Sum(x => x.Amount)
+            })
+            .FirstOrDefaultAsync(ct);
+
+        var breakdown = todayByMethod
+            .Where(x => !x.IsRefund)
+            .OrderByDescending(x => x.Total)
+            .Select(x => new CashierMethodBreakdownDto
+            {
+                MethodId = x.PaymentMethodId,
+                Code = x.Code,
+                Title = x.Title,
+                Icon = x.Icon,
+                Count = x.Count,
+                Total = x.Total
+            })
+            .ToList();
+
+        var refundBreakdown = todayByMethod
+            .Where(x => x.IsRefund)
+            .OrderByDescending(x => x.Total)
+            .Select(x => new CashierMethodBreakdownDto
+            {
+                MethodId = x.PaymentMethodId,
+                Code = x.Code,
+                Title = x.Title,
+                Icon = x.Icon,
+                Count = x.Count,
+                Total = x.Total
+            })
+            .ToList();
+
+        return new CashierSummaryDto
+        {
+            TotalToday = totalToday,
+            CountToday = countToday,
+            RefundTotalToday = refundTotalToday,
+            RefundCountToday = refundCountToday,
+            NetToday = totalToday - refundTotalToday,
+            DiscountToday = discountToday,
+            DebtorsCount = debtorsCount,
+            TotalDebtAmount = totalDebtAmount,
+            PendingChequesCount = chequeStats?.Count ?? 0,
+            PendingChequesAmount = chequeStats?.Amount ?? 0m,
+            PendingInstallmentsCount = instStats?.PendingCount ?? 0,
+            OverdueInstallmentsCount = instStats?.OverdueCount ?? 0,
+            PendingInstallmentsAmount = instStats?.Amount ?? 0m,
+            ActiveDepositsCount = depositStats?.Count ?? 0,
+            ActiveDepositsTotal = depositStats?.Total ?? 0m,
+            MethodBreakdownToday = breakdown,
+            RefundBreakdownToday = refundBreakdown
+        };
+    }
+
+    public async Task<CashierTransactionsResultDto> GetTransactionsAsync(
+        CashierTransactionQueryDto q,
+        CancellationToken ct = default)
+    {
+        var page = Math.Max(1, q.Page);
+        var pageSize = Math.Clamp(q.PageSize, 5, 100);
+        var offset = DateTimeOffset.Now.Offset;
+
+        var query = _ctx.PatientPayments
+            .AsNoTracking()
+            .AsQueryable();
+
+        if (q.MethodId.HasValue)
+            query = query.Where(p => p.PaymentMethodId == q.MethodId.Value);
+
+        var kind = q.Kind?.Trim().ToLowerInvariant();
+        if (kind == "income")
+            query = query.Where(p => !p.PaymentMethod.IsRefund && !p.PaymentMethod.IsDeposit);
+        else if (kind == "refund")
+            query = query.Where(p => p.PaymentMethod.IsRefund);
+        else if (kind == "deposit")
+            query = query.Where(p => p.PaymentMethod.IsDeposit);
+
+        if (!string.IsNullOrWhiteSpace(q.FromDate) && DateTime.TryParse(q.FromDate.Trim(), out var fromDt))
+        {
+            var fromUtc = new DateTimeOffset(fromDt.Date, offset).UtcDateTime;
+            query = query.Where(p => p.PaidAt >= fromUtc);
+        }
+
+        if (!string.IsNullOrWhiteSpace(q.ToDate) && DateTime.TryParse(q.ToDate.Trim(), out var toDt))
+        {
+            var toExclusiveUtc = new DateTimeOffset(toDt.Date.AddDays(1), offset).UtcDateTime;
+            query = query.Where(p => p.PaidAt < toExclusiveUtc);
+        }
+
+        if (!string.IsNullOrWhiteSpace(q.Search))
+        {
+            var term = q.Search.Trim().Replace("ي", "ی").Replace("ك", "ک");
+            query = query.Where(p =>
+                p.ReceiptNumber.Contains(term) ||
+                p.Treatment.Contains(term) ||
+                (p.Note != null && p.Note.Contains(term)) ||
+                (p.PatientFolder.FirstName + " " + p.PatientFolder.LastName).Contains(term) ||
+                p.PatientFolder.Phone.Contains(term) ||
+                p.PatientFolder.FileNo.Contains(term));
+        }
+
+        var totals = await query
+            .GroupBy(_ => 1)
+            .Select(g => new
+            {
+                Total = g.Count(),
+                TotalAmount = g.Sum(x => !x.PaymentMethod.IsRefund ? x.Amount : 0m),
+                TotalRefund = g.Sum(x => x.PaymentMethod.IsRefund ? x.Amount : 0m),
+                TotalDiscount = g.Sum(x => x.Discount ?? 0m)
+            })
+            .FirstOrDefaultAsync(ct);
+
+        var rows = await query
+            .OrderByDescending(p => p.PaidAt)
+            .ThenByDescending(p => p.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(p => new
+            {
+                p.Id,
+                p.PatientFolderId,
+                PatientName = (p.PatientFolder.FirstName + " " + p.PatientFolder.LastName).Trim(),
+                PatientFileNo = p.PatientFolder.FileNo,
+                PatientPhone = p.PatientFolder.Phone,
+                p.ReceiptNumber,
+                p.Date,
+                p.Time,
+                p.PaidAt,
+                p.Amount,
+                p.PaymentMethodId,
+                PaymentMethodCode = p.PaymentMethod.Code,
+                PaymentMethodTitle = p.PaymentMethod.Title,
+                PaymentMethodIcon = p.PaymentMethod.Icon,
+                IsRefund = p.PaymentMethod.IsRefund,
+                IsDeposit = p.PaymentMethod.IsDeposit,
+                p.Treatment,
+                p.Note,
+                p.Discount,
+                p.DiscountPresetId,
+                DiscountTitle = p.DiscountPreset != null ? p.DiscountPreset.Title : p.DiscountNote,
+                p.AccountId,
+                AccountType = p.Account != null ? (PaymentAccountType?)p.Account.Type : null,
+                AccountBankName = p.Account != null ? p.Account.Bank.Name : null,
+                AccountBankCode = p.Account != null ? p.Account.Bank.Code : null,
+                AccountNumber = p.Account != null ? p.Account.Number : null,
+                AccountOwner = p.Account != null ? p.Account.Owner : null,
+                p.RefundTo,
+                Allocations = p.Allocations.Select(a => new PaymentAllocationDto
+                {
+                    InvoiceId = a.PatientInvoiceId,
+                    InvoiceNumber = a.Invoice != null ? a.Invoice.InvoiceNumber : "",
+                    InvoiceTitle = a.Invoice != null ? a.Invoice.Title : "",
+                    Amount = a.Amount,
+                    DiscountAmount = a.DiscountAmount
+                }).ToList()
+            })
+            .ToListAsync(ct);
+
+        var items = rows.Select(r =>
+        {
+            string? accountTitle = null;
+            string? accountLogo = null;
+            if (r.AccountId.HasValue && r.AccountBankName != null)
+            {
+                var kindLabel = r.AccountType == PaymentAccountType.Pos ? "پز" : "کارت";
+                accountTitle = $"{kindLabel} بانک {r.AccountBankName} — {r.AccountNumber} (به نام {r.AccountOwner})";
+                accountLogo = BuildLogoUrl(r.AccountBankCode);
+            }
+
+            return new CashierPaymentItemDto
+            {
+                Id = r.Id,
+                PatientId = r.PatientFolderId,
+                PatientName = r.PatientName,
+                PatientFileNo = r.PatientFileNo,
+                PatientPhone = r.PatientPhone,
+                ReceiptNumber = r.ReceiptNumber,
+                Date = r.Date,
+                Time = r.Time,
+                PaidAt = r.PaidAt,
+                Amount = r.Amount,
+                PaymentMethodId = r.PaymentMethodId,
+                PaymentMethodCode = r.PaymentMethodCode,
+                PaymentMethodTitle = r.PaymentMethodTitle,
+                PaymentMethodIcon = r.PaymentMethodIcon,
+                IsRefund = r.IsRefund,
+                IsDeposit = r.IsDeposit,
+                Treatment = r.Treatment,
+                Allocations = r.Allocations,
+                Note = r.Note,
+                Discount = r.Discount,
+                DiscountPresetId = r.DiscountPresetId,
+                DiscountTitle = r.DiscountTitle,
+                AccountId = r.AccountId,
+                AccountTitle = accountTitle,
+                AccountBankLogoUrl = accountLogo,
+                RefundTo = r.RefundTo
+            };
+        }).ToList();
+
+        var totalAmount = totals?.TotalAmount ?? 0m;
+        var totalRefund = totals?.TotalRefund ?? 0m;
+
+        return new CashierTransactionsResultDto
+        {
+            Items = items,
+            Total = totals?.Total ?? 0,
+            Page = page,
+            PageSize = pageSize,
+            TotalAmount = totalAmount,
+            TotalRefund = totalRefund,
+            TotalDiscount = totals?.TotalDiscount ?? 0m,
+            NetAmount = totalAmount - totalRefund
+        };
+    }
+
+    public async Task<CashierDebtorsResultDto> GetDebtorsAsync(
+        string? search,
+        int page = 1,
+        int pageSize = 20,
+        CancellationToken ct = default)
+    {
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 5, 100);
+
+        var grouped = _ctx.PatientInvoices
+            .AsNoTracking()
+            .GroupBy(i => new
+            {
+                i.PatientFolderId,
+                i.PatientFolder.FirstName,
+                i.PatientFolder.LastName,
+                i.PatientFolder.FileNo,
+                i.PatientFolder.Phone
+            })
+            .Select(g => new DebtorItemDto
+            {
+                PatientId = g.Key.PatientFolderId,
+                FullName = (g.Key.FirstName + " " + g.Key.LastName).Trim(),
+                FileNo = g.Key.FileNo,
+                Phone = g.Key.Phone,
+                UnpaidInvoiceCount = g.Sum(x => x.RemainingAmount > 0m ? 1 : 0),
+                TotalInvoiced = g.Sum(x => x.TotalAmount),
+                TotalPaid = g.Sum(x => x.PaidAmount),
+                TotalDebt = g.Sum(x => x.RemainingAmount),
+                LastInvoiceDate = g.Max(x => x.InvoiceDate)
+            })
+            .Where(d => d.TotalDebt > 0m);
+
+        var globalDebtorsCount = await _ctx.PatientInvoices
+            .AsNoTracking()
+            .Where(i => i.RemainingAmount > 0m)
+            .Select(i => i.PatientFolderId)
+            .Distinct()
+            .CountAsync(ct);
+
+        var globalTotalDebt = await _ctx.PatientInvoices
+            .AsNoTracking()
+            .Where(i => i.RemainingAmount > 0m)
+            .SumAsync(i => (decimal?)i.RemainingAmount, ct) ?? 0m;
+
+        var filtered = grouped;
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().Replace("ي", "ی").Replace("ك", "ک");
+            filtered = filtered.Where(d =>
+                d.FullName.Contains(term) ||
+                d.FileNo.Contains(term) ||
+                d.Phone.Contains(term));
+        }
+
+        var total = await filtered.CountAsync(ct);
+        var items = await filtered
+            .OrderByDescending(d => d.TotalDebt)
+            .ThenBy(d => d.PatientId)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct);
+
+        return new CashierDebtorsResultDto
+        {
+            Items = items,
+            Total = total,
+            Page = page,
+            PageSize = pageSize,
+            DebtorsCount = globalDebtorsCount,
+            TotalDebt = globalTotalDebt
+        };
+    }
+
+    public async Task<CashierChequesResultDto> GetAllChequesAsync(
+        string? search,
+        ChequeStatus? status,
+        int page = 1,
+        int pageSize = 20,
+        CancellationToken ct = default)
+    {
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 5, 100);
+
+        var stats = await _ctx.PatientCheques
+            .AsNoTracking()
+            .GroupBy(_ => 1)
+            .Select(g => new
+            {
+                PendingCount = g.Sum(x => x.Status == ChequeStatus.Pending ? 1 : 0),
+                PendingAmount = g.Sum(x => x.Status == ChequeStatus.Pending ? x.Amount : 0m),
+                PassedCount = g.Sum(x => x.Status == ChequeStatus.Passed ? 1 : 0),
+                BouncedCount = g.Sum(x => x.Status == ChequeStatus.Bounced ? 1 : 0)
+            })
+            .FirstOrDefaultAsync(ct);
+
+        var query = _ctx.PatientCheques
+            .AsNoTracking()
+            .AsQueryable();
+
+        if (status.HasValue)
+            query = query.Where(c => c.Status == status.Value);
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().Replace("ي", "ی").Replace("ك", "ک");
+            query = query.Where(c =>
+                c.Number.Contains(term) ||
+                c.Bank.Name.Contains(term) ||
+                (c.Note != null && c.Note.Contains(term)) ||
+                (c.PatientFolder.FirstName + " " + c.PatientFolder.LastName).Contains(term) ||
+                c.PatientFolder.Phone.Contains(term) ||
+                c.PatientFolder.FileNo.Contains(term));
+        }
+
+        var total = await query.CountAsync(ct);
+        var rows = await query
+            .OrderBy(c => c.Status == ChequeStatus.Pending ? 0 : c.Status == ChequeStatus.Bounced ? 1 : 2)
+            .ThenByDescending(c => c.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(c => new
+            {
+                c.Id,
+                c.PatientFolderId,
+                PatientName = (c.PatientFolder.FirstName + " " + c.PatientFolder.LastName).Trim(),
+                PatientFileNo = c.PatientFolder.FileNo,
+                PatientPhone = c.PatientFolder.Phone,
+                c.Number,
+                c.BankId,
+                BankName = c.Bank.Name,
+                BankCode = c.Bank.Code,
+                BankColor = c.Bank.Color,
+                c.Amount,
+                c.DueDate,
+                c.Status,
+                c.Note
+            })
+            .ToListAsync(ct);
+
+        var items = rows.Select(c => new CashierChequeItemDto
+        {
+            Id = c.Id,
+            PatientId = c.PatientFolderId,
+            PatientName = c.PatientName,
+            PatientFileNo = c.PatientFileNo,
+            PatientPhone = c.PatientPhone,
+            Number = c.Number,
+            BankId = c.BankId,
+            BankName = c.BankName,
+            BankLogoUrl = BuildLogoUrl(c.BankCode),
+            BankColor = c.BankColor,
+            Amount = c.Amount,
+            DueDate = c.DueDate,
+            Status = c.Status,
+            Note = c.Note
+        }).ToList();
+
+        return new CashierChequesResultDto
+        {
+            Items = items,
+            Total = total,
+            Page = page,
+            PageSize = pageSize,
+            PendingCount = stats?.PendingCount ?? 0,
+            PendingAmount = stats?.PendingAmount ?? 0m,
+            PassedCount = stats?.PassedCount ?? 0,
+            BouncedCount = stats?.BouncedCount ?? 0
+        };
+    }
+
+    public async Task<CashierInstallmentsResultDto> GetAllInstallmentsAsync(
+        string? search,
+        InstallmentStatus? status,
+        int page = 1,
+        int pageSize = 20,
+        CancellationToken ct = default)
+    {
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 5, 100);
+
+        var stats = await _ctx.PatientInstallments
+            .AsNoTracking()
+            .GroupBy(_ => 1)
+            .Select(g => new
+            {
+                PendingCount = g.Sum(x => x.Status == InstallmentStatus.Pending ? 1 : 0),
+                OverdueCount = g.Sum(x => x.Status == InstallmentStatus.Overdue ? 1 : 0),
+                PaidCount = g.Sum(x => x.Status == InstallmentStatus.Paid ? 1 : 0),
+                PendingAmount = g.Sum(x =>
+                    x.Status == InstallmentStatus.Pending || x.Status == InstallmentStatus.Overdue
+                        ? x.Amount
+                        : 0m)
+            })
+            .FirstOrDefaultAsync(ct);
+
+        var query = _ctx.PatientInstallments
+            .AsNoTracking()
+            .AsQueryable();
+
+        if (status.HasValue)
+            query = query.Where(i => i.Status == status.Value);
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().Replace("ي", "ی").Replace("ك", "ک");
+            query = query.Where(i =>
+                i.Treatment.Contains(term) ||
+                i.PlanId.Contains(term) ||
+                (i.PatientFolder.FirstName + " " + i.PatientFolder.LastName).Contains(term) ||
+                i.PatientFolder.Phone.Contains(term) ||
+                i.PatientFolder.FileNo.Contains(term));
+        }
+
+        var total = await query.CountAsync(ct);
+        var items = await query
+            .OrderBy(i => i.Status == InstallmentStatus.Overdue ? 0 : i.Status == InstallmentStatus.Pending ? 1 : 2)
+            .ThenBy(i => i.DueDate)
+            .ThenBy(i => i.Number)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(i => new CashierInstallmentItemDto
+            {
+                Id = i.Id,
+                PatientId = i.PatientFolderId,
+                PatientName = (i.PatientFolder.FirstName + " " + i.PatientFolder.LastName).Trim(),
+                PatientFileNo = i.PatientFolder.FileNo,
+                PatientPhone = i.PatientFolder.Phone,
+                PlanId = i.PlanId,
+                Treatment = i.Treatment,
+                Number = i.Number,
+                Total = i.Total,
+                Amount = i.Amount,
+                DueDate = i.DueDate,
+                Status = i.Status
+            })
+            .ToListAsync(ct);
+
+        return new CashierInstallmentsResultDto
+        {
+            Items = items,
+            Total = total,
+            Page = page,
+            PageSize = pageSize,
+            PendingCount = stats?.PendingCount ?? 0,
+            OverdueCount = stats?.OverdueCount ?? 0,
+            PaidCount = stats?.PaidCount ?? 0,
+            PendingAmount = stats?.PendingAmount ?? 0m
+        };
+    }
+
+    public async Task<List<AppNotificationDto>> GetFinancialNotificationsAsync(
+        string? role,
+        CancellationToken ct = default)
+    {
+        var isPrivileged = string.IsNullOrWhiteSpace(role)
+            || role.Contains("Admin", StringComparison.OrdinalIgnoreCase)
+            || role.Contains("Doctor", StringComparison.OrdinalIgnoreCase)
+            || role.Contains("Financial", StringComparison.OrdinalIgnoreCase);
+
+        var nowLocal = DateTimeOffset.Now;
+        var todayStartUtc = new DateTimeOffset(nowLocal.Date, nowLocal.Offset).UtcDateTime;
+        var notifications = new List<AppNotificationDto>();
+
+        // ۱. چک‌های در انتظار یا برگشتی (ضروری برای پزشک، ادمین و منشی)
+        var cheques = await _ctx.PatientCheques
+            .AsNoTracking()
+            .Where(c => c.Status == ChequeStatus.Pending || c.Status == ChequeStatus.Bounced)
+            .OrderByDescending(c => c.Status == ChequeStatus.Bounced)
+            .ThenBy(c => c.DueDate)
+            .Take(10)
+            .Select(c => new
+            {
+                c.Id,
+                c.PatientFolderId,
+                PatientName = (c.PatientFolder.FirstName + " " + c.PatientFolder.LastName).Trim(),
+                BankName = c.Bank.Name,
+                c.Number,
+                c.Amount,
+                c.DueDate,
+                c.Status,
+                c.CreatedAt
+            })
+            .ToListAsync(ct);
+
+        foreach (var c in cheques)
+        {
+            var bounced = c.Status == ChequeStatus.Bounced;
+            notifications.Add(new AppNotificationDto
+            {
+                Id = $"chq-{c.Id}-{(int)c.Status}",
+                Category = "cheque",
+                Severity = bounced ? "danger" : "warning",
+                Title = bounced ? "هشدار چک برگشتی" : "یادآوری سررسید چک",
+                Message = $"چک {c.BankName} شماره {c.Number} ({c.PatientName}) — سررسید: {c.DueDate}",
+                Essential = true,
+                PatientId = c.PatientFolderId,
+                PatientName = c.PatientName,
+                DueDate = c.DueDate,
+                Amount = c.Amount,
+                CreatedAt = c.CreatedAt,
+                Route = "/Payment-Transaction"
+            });
+        }
+
+        // ۲. اقساط معوق یا در انتظار (معوق برای همه، در انتظار برای پزشک/ادمین)
+        var instQuery = _ctx.PatientInstallments
+            .AsNoTracking()
+            .Where(i => isPrivileged
+                ? (i.Status == InstallmentStatus.Overdue || i.Status == InstallmentStatus.Pending)
+                : i.Status == InstallmentStatus.Overdue);
+
+        var installments = await instQuery
+            .OrderByDescending(i => i.Status == InstallmentStatus.Overdue)
+            .ThenBy(i => i.DueDate)
+            .Take(8)
+            .Select(i => new
+            {
+                i.Id,
+                i.PatientFolderId,
+                PatientName = (i.PatientFolder.FirstName + " " + i.PatientFolder.LastName).Trim(),
+                i.Treatment,
+                i.Number,
+                i.Total,
+                i.Amount,
+                i.DueDate,
+                i.Status,
+                i.CreatedAt
+            })
+            .ToListAsync(ct);
+
+        foreach (var i in installments)
+        {
+            var overdue = i.Status == InstallmentStatus.Overdue;
+            notifications.Add(new AppNotificationDto
+            {
+                Id = $"inst-{i.Id}-{(int)i.Status}",
+                Category = "installment",
+                Severity = overdue ? "danger" : "warning",
+                Title = overdue ? "قسط معوق بیمار" : "یادآوری قسط در انتظار",
+                Message = $"قسط {i.Number} از {i.Total} ({i.PatientName}) — {i.Treatment} · سررسید: {i.DueDate}",
+                Essential = overdue,
+                PatientId = i.PatientFolderId,
+                PatientName = i.PatientName,
+                DueDate = i.DueDate,
+                Amount = i.Amount,
+                CreatedAt = i.CreatedAt,
+                Route = "/Payment-Transaction"
+            });
+        }
+
+        // ۳. پرداخت‌ها و بازگشت وجه امروز (همه برای پزشک/ادمین، بازگشت‌ها برای منشی هم نمایش داده می‌شود)
+        var payQuery = _ctx.PatientPayments
+            .AsNoTracking()
+            .Where(p => p.PaidAt >= todayStartUtc);
+
+        if (!isPrivileged)
+            payQuery = payQuery.Where(p => p.PaymentMethod.IsRefund);
+
+        var recentPayments = await payQuery
+            .OrderByDescending(p => p.PaidAt)
+            .Take(10)
+            .Select(p => new
+            {
+                p.Id,
+                p.PatientFolderId,
+                PatientName = (p.PatientFolder.FirstName + " " + p.PatientFolder.LastName).Trim(),
+                MethodTitle = p.PaymentMethod.Title,
+                IsRefund = p.PaymentMethod.IsRefund,
+                IsDeposit = p.PaymentMethod.IsDeposit,
+                p.Amount,
+                p.Treatment,
+                p.PaidAt
+            })
+            .ToListAsync(ct);
+
+        foreach (var p in recentPayments)
+        {
+            notifications.Add(new AppNotificationDto
+            {
+                Id = $"pay-{p.Id}",
+                Category = p.IsRefund ? "refund" : "payment",
+                Severity = p.IsRefund ? "danger" : "success",
+                Title = p.IsRefund ? "بازگشت وجه ثبت شد" : p.IsDeposit ? "بیعانه جدید ثبت شد" : "پرداخت جدید ثبت شد",
+                Message = $"{p.PatientName} — {p.MethodTitle} · {p.Treatment}",
+                Essential = p.IsRefund,
+                PatientId = p.PatientFolderId,
+                PatientName = p.PatientName,
+                Amount = p.Amount,
+                CreatedAt = p.PaidAt,
+                Route = "/Payment-Transaction"
+            });
+        }
+
+        return notifications
+            .OrderByDescending(n => n.CreatedAt)
+            .Take(25)
+            .ToList();
+    }
 }
