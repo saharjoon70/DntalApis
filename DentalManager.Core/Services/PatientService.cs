@@ -114,11 +114,20 @@ public class PatientService : IPatientService
         var total = await query.CountAsync(ct);
 
         var today = DateTime.UtcNow.Date;
-        var totalPatients = await _ctx.PatientFolders.CountAsync(ct);
-        var todayCount = await _ctx.PatientFolders.CountAsync(p => p.CreatedAt >= today, ct);
-        var withInsurance = await _ctx.PatientFolders.CountAsync(p => p.HasInsurance, ct);
+        // تجمیع ۳ کوئری آماری در یک کوئری واحد SQL
+        var stats = await _ctx.PatientFolders
+            .AsNoTracking()
+            .GroupBy(_ => 1)
+            .Select(g => new
+            {
+                TotalPatients = g.Count(),
+                TodayCount = g.Count(p => p.CreatedAt >= today),
+                WithInsurance = g.Count(p => p.HasInsurance)
+            })
+            .FirstOrDefaultAsync(ct);
 
         var items = await query
+            .AsSplitQuery()
             .OrderByDescending(p => p.CreatedAt)
             .Skip((q.Page - 1) * q.PageSize)
             .Take(q.PageSize)
@@ -130,9 +139,9 @@ public class PatientService : IPatientService
             Total = total,
             Page = q.Page,
             PageSize = q.PageSize,
-            TotalPatients = totalPatients,
-            TodayCount = todayCount,
-            WithInsuranceCount = withInsurance
+            TotalPatients = stats?.TotalPatients ?? 0,
+            TodayCount = stats?.TodayCount ?? 0,
+            WithInsuranceCount = stats?.WithInsurance ?? 0
         };
     }
 

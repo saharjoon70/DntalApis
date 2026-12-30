@@ -92,7 +92,8 @@ public class AuthService : IAuthService
             throw new UnauthorizedAccessException("نام کاربری یا رمز عبور اشتباه است");
         }
 
-        await LogLogin(user.Id, ipAddress, userAgent, true, null);
+        // لاگ ورود + توکن تازه‌سازی در یک SaveChangesAsync یکپارچه (کاهش رفت‌وبرگشت DB در لاگین)
+        AddLoginLog(user.Id, ipAddress, userAgent, true, null);
 
         var roles = await _userManager.GetRolesAsync(user);
         var role = roles.FirstOrDefault() ?? "User";
@@ -301,7 +302,7 @@ public class AuthService : IAuthService
         return Convert.ToBase64String(randomBytes);
     }
 
-    private async Task LogLogin(string? userId, string ipAddress, string userAgent, bool isSuccess, string? failReason)
+    private void AddLoginLog(string? userId, string ipAddress, string userAgent, bool isSuccess, string? failReason)
     {
         if (userId == null)
             return;
@@ -315,7 +316,14 @@ public class AuthService : IAuthService
             FailReason = failReason,
             Timestamp = DateTime.UtcNow
         });
+    }
 
+    private async Task LogLogin(string? userId, string ipAddress, string userAgent, bool isSuccess, string? failReason)
+    {
+        if (userId == null)
+            return;
+
+        AddLoginLog(userId, ipAddress, userAgent, isSuccess, failReason);
         await _context.SaveChangesAsync();
     }
 
