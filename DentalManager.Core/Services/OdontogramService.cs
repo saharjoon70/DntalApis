@@ -173,6 +173,9 @@ public class OdontogramService : IOdontogramService
     {
         var id = string.IsNullOrWhiteSpace(dto.Id) ? $"rec_{Guid.NewGuid():N}" : dto.Id;
         var entity = await _ctx.OdontogramRecords.FirstOrDefaultAsync(r => r.Id == id, ct);
+        bool couldAffectInvoicesBefore = entity != null
+            && entity.Kind != "status"
+            && (entity.Price > 0m || (entity.PatientAmount ?? 0m) > 0m);
 
         if (entity == null)
         {
@@ -254,7 +257,13 @@ public class OdontogramService : IOdontogramService
         }
 
         await _ctx.SaveChangesAsync(ct);
-        await _paymentService.SyncPatientInvoicesAsync(patientId, ct);
+
+        bool couldAffectInvoicesAfter = entity.Kind != "status"
+            && (entity.Price > 0m || (entity.PatientAmount ?? 0m) > 0m);
+
+        if (couldAffectInvoicesBefore || couldAffectInvoicesAfter)
+            await _paymentService.SyncPatientInvoicesAsync(patientId, ct);
+
         return MapRecord(entity);
     }
 
@@ -264,9 +273,14 @@ public class OdontogramService : IOdontogramService
         if (rec != null)
         {
             var patientId = rec.PatientFolderId;
+            bool couldAffectInvoices = rec.Kind != "status"
+                && (rec.Price > 0m || (rec.PatientAmount ?? 0m) > 0m);
+
             _ctx.OdontogramRecords.Remove(rec);
             await _ctx.SaveChangesAsync(ct);
-            await _paymentService.SyncPatientInvoicesAsync(patientId, ct);
+
+            if (couldAffectInvoices)
+                await _paymentService.SyncPatientInvoicesAsync(patientId, ct);
         }
     }
 

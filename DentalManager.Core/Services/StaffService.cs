@@ -67,19 +67,36 @@ public class StaffService : IStaffService
         else if (q.ContractFilter == "no-contract")
             query = query.Where(u => !u.Contracts.Any(c => c.Status != "terminated"));
 
-        var total = await query.CountAsync(ct);
+        // تجمیع ۳ کوئری آماری در یک کوئری واحد SQL
+        var counts = await query
+            .GroupBy(_ => 1)
+            .Select(g => new
+            {
+                Total = g.Count(),
+                DoctorsCount = g.Count(u => u.Doctor != null && u.IsActive == true),
+                StaffCount = g.Count(u => u.Employee != null && u.IsActive == true)
+            })
+            .FirstOrDefaultAsync(ct);
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var doctorsCount = await query.CountAsync(u => u.Doctor != null && u.IsActive == true, ct);
-        var staffCount = await query.CountAsync(u => u.Employee != null && u.IsActive == true, ct);
+        var total = counts?.Total ?? 0;
+        var doctorsCount = counts?.DoctorsCount ?? 0;
+        var staffCount = counts?.StaffCount ?? 0;
+
+        var todayStart = DateTime.UtcNow.Date;
+        var tomorrowStart = todayStart.AddDays(1);
+        var today = DateOnly.FromDateTime(todayStart);
+
         var absentToday = await _ctx.UserAbsences
-            .CountAsync(a => DateOnly.FromDateTime(a.Date) == today && a.User.IsActive == true, ct);
+            .AsNoTracking()
+            .CountAsync(a => a.Date >= todayStart && a.Date < tomorrowStart && a.User.IsActive == true, ct);
         var presentToday = Math.Max(0, doctorsCount - absentToday);
         var activeContracts = await _ctx.Contracts
+            .AsNoTracking()
             .CountAsync(c => c.Status != "terminated" && (c.EndDate == null || c.EndDate >= today), ct);
 
         var users = await query
-            .OrderBy(u => u.LastName).ThenBy(u => u.FirstName)
+            .AsSplitQuery()
+            .OrderBy(u => u.LastName).ThenBy(u => u.FirstName).ThenBy(u => u.Id)
             .Skip((q.Page - 1) * q.PageSize)
             .Take(q.PageSize)
             .ToListAsync(ct);

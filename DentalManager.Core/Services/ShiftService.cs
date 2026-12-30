@@ -56,9 +56,13 @@ public class ShiftService : IShiftService
 
         var staffList = users.Select(u =>
         {
-            var weekly = Enumerable.Range(0, 7).Select(day =>
-            u.Shifts.FirstOrDefault(s => s.DayOfWeek == day)?.ShiftType ?? "off"
-             ).ToList();
+            var shiftsByDay = u.Shifts
+                .GroupBy(s => s.DayOfWeek)
+                .ToDictionary(g => g.Key, g => g.First().ShiftType);
+
+            var weekly = Enumerable.Range(0, 7)
+                .Select(day => shiftsByDay.TryGetValue(day, out var st) ? st : "off")
+                .ToList();
             RotatingScheduleDto? rotDto = null;
             if (rotations.TryGetValue(u.Id, out var rot))
             {
@@ -155,6 +159,14 @@ public class ShiftService : IShiftService
             .Where(r => userIds.Contains(r.UserId))
             .ToListAsync(ct);
 
+        var shiftLookup = existingShifts
+            .GroupBy(s => (s.UserId, s.DayOfWeek))
+            .ToDictionary(g => g.Key, g => g.First());
+
+        var rotLookup = existingRots
+            .GroupBy(r => r.UserId)
+            .ToDictionary(g => g.Key, g => g.First());
+
         foreach (var item in dto.Staff)
         {
             for (int day = 0; day < Math.Min(7, item.WeeklyShifts.Count); day++)
@@ -162,17 +174,18 @@ public class ShiftService : IShiftService
                 var key = item.WeeklyShifts[day] ?? "off";
                 defMap.TryGetValue(key, out var def);
 
-                var shift = existingShifts.FirstOrDefault(s => s.UserId == item.Id && s.DayOfWeek == day);
-                if (shift == null)
+                if (!shiftLookup.TryGetValue((item.Id, day), out var shift))
                 {
-                    _ctx.UserShifts.Add(new UserShift
+                    var newShift = new UserShift
                     {
                         UserId = item.Id,
                         DayOfWeek = day,
                         ShiftType = key,
                         StartTime = def?.StartTime,
                         EndTime = def?.EndTime
-                    });
+                    };
+                    _ctx.UserShifts.Add(newShift);
+                    shiftLookup[(item.Id, day)] = newShift;
                 }
                 else
                 {
@@ -182,7 +195,7 @@ public class ShiftService : IShiftService
                 }
             }
 
-            var rot = existingRots.FirstOrDefault(r => r.UserId == item.Id);
+            rotLookup.TryGetValue(item.Id, out var rot);
             if (item.RotatingSchedule == null || item.RotatingSchedule.Shifts.Count == 0)
             {
                 if (rot != null) _ctx.UserShiftRotations.Remove(rot);
@@ -231,9 +244,13 @@ public class ShiftService : IShiftService
 
         foreach (var doc in doctors)
         {
+            var shiftsByDay = doc.User.Shifts
+                .GroupBy(x => x.DayOfWeek)
+                .ToDictionary(g => g.Key, g => g.First());
+
             for (int day = 0; day < 7; day++)
             {
-                var s = doc.User.Shifts.FirstOrDefault(x => x.DayOfWeek == day);
+                shiftsByDay.TryGetValue(day, out var s);
                 var key = s?.ShiftType ?? "off";
                 defMap.TryGetValue(key, out var def);
 

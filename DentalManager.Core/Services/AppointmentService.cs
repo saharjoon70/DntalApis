@@ -16,8 +16,6 @@ public class AppointmentService : IAppointmentService
     public async Task<List<AppointmentDto>> GetListAsync(AppointmentQueryDto q, CancellationToken ct = default)
     {
         var query = _ctx.Appointments
-            .Include(a => a.PatientFolder)
-            .Include(a => a.Doctor).ThenInclude(d => d.User)
             .AsNoTracking()
             .AsQueryable();
 
@@ -36,11 +34,23 @@ public class AppointmentService : IAppointmentService
                 (a.VisitType != null && a.VisitType.Contains(s)));
         }
 
-        var list = await query
-            .OrderBy(a => a.ScheduledAt)
-            .ToListAsync(ct);
+        // فیلتر تاریخ/ماه در سطح SQL (با حفظ سازگاری کامل با رکوردهای قدیمی بدون تاریخ متنی)
+        if (!string.IsNullOrWhiteSpace(q.MonthPrefix))
+        {
+            var prefix = q.MonthPrefix.Trim();
+            query = query.Where(a => a.Date == null || a.Date == "" || a.Date.StartsWith(prefix));
+        }
 
-        var mapped = list.Select(Map).ToList();
+        if (!string.IsNullOrWhiteSpace(q.Date))
+        {
+            var exactDate = q.Date.Trim();
+            query = query.Where(a => a.Date == null || a.Date == "" || a.Date == exactDate);
+        }
+
+        var mapped = await ProjectAppointments(query.OrderBy(a => a.ScheduledAt)).ToListAsync(ct);
+
+        foreach (var dto in mapped)
+            NormalizeDateTime(dto);
 
         if (!string.IsNullOrWhiteSpace(q.MonthPrefix))
             mapped = mapped.Where(a => a.Date.StartsWith(q.MonthPrefix.Trim())).ToList();
@@ -56,13 +66,13 @@ public class AppointmentService : IAppointmentService
 
     public async Task<AppointmentDto?> GetByIdAsync(int id, CancellationToken ct = default)
     {
-        var a = await _ctx.Appointments
-            .Include(x => x.PatientFolder)
-            .Include(x => x.Doctor).ThenInclude(d => d.User)
-            .AsNoTracking()
-            .FirstOrDefaultAsync(x => x.Id == id, ct);
+        var dto = await ProjectAppointments(_ctx.Appointments.AsNoTracking().Where(x => x.Id == id))
+            .FirstOrDefaultAsync(ct);
 
-        return a == null ? null : Map(a);
+        if (dto != null)
+            NormalizeDateTime(dto);
+
+        return dto;
     }
 
     public async Task<AppointmentDto> CreateAsync(AppointmentCreateDto dto, CancellationToken ct = default)
@@ -273,6 +283,62 @@ public class AppointmentService : IAppointmentService
         _ctx.TreatmentSessions.Add(session);
         a.TreatmentSessionId = session.Id;
         return session;
+    }
+
+    private static IQueryable<AppointmentDto> ProjectAppointments(IQueryable<Appointment> query)
+    {
+        return query.Select(a => new AppointmentDto
+        {
+            Id = a.Id,
+            PatientId = a.PatientFolderId,
+            PatientName = a.PatientFolder != null
+                ? (a.PatientFolder.FirstName + " " + a.PatientFolder.LastName).Trim()
+                : "",
+            PatientPhone = a.PatientFolder != null ? a.PatientFolder.Phone : "",
+            DoctorId = a.DoctorId,
+            DoctorName = a.Doctor != null && a.Doctor.User != null
+                ? (a.Doctor.User.FirstName + " " + a.Doctor.User.LastName).Trim()
+                : "",
+            DoctorSpecialty = a.Doctor != null ? a.Doctor.Specialty : null,
+            ServiceId = a.ServiceId,
+            Date = a.Date,
+            Time = a.Time,
+            DurationMinutes = a.DurationMinutes > 0 ? a.DurationMinutes : 30,
+            ScheduledAt = a.ScheduledAt,
+            Status = a.Status == AppointmentStatus.Completed ? "completed"
+                   : a.Status == AppointmentStatus.Cancelled ? "cancelled"
+                   : a.Status == AppointmentStatus.NoShow ? "no-show"
+                   : a.Status == AppointmentStatus.Moved ? "moved"
+                   : "confirmed",
+            StatusCode = a.Status,
+            TreatmentTitle = a.VisitType,
+            TreatmentPlanTitle = a.TreatmentPlanTitle,
+            SessionNumber = a.SessionNumber,
+            TotalSessions = a.TotalSessions,
+            Note = a.Notes,
+            CancelReason = a.CancelReason,
+            NoShowReason = a.NoShowReason,
+            CompletedNote = a.CompletedNote,
+            MovedFrom = a.MovedFrom,
+            MovedTo = a.MovedTo,
+            TreatmentSessionId = a.TreatmentSessionId,
+            CreatedAt = a.CreatedAt,
+            UpdatedAt = a.UpdatedAt ?? a.CreatedAt
+        });
+    }
+
+    private static void NormalizeDateTime(AppointmentDto dto)
+    {
+        if (string.IsNullOrEmpty(dto.DoctorName))
+            dto.DoctorName = $"پزشک #{dto.DoctorId}";
+
+        if (string.IsNullOrWhiteSpace(dto.Date) || string.IsNullOrWhiteSpace(dto.Time))
+        {
+            var pc = new PersianCalendar();
+            var localDt = dto.ScheduledAt.Kind == DateTimeKind.Utc ? dto.ScheduledAt.ToLocalTime() : dto.ScheduledAt;
+            dto.Date ??= $"{pc.GetYear(localDt):0000}-{pc.GetMonth(localDt):00}-{pc.GetDayOfMonth(localDt):00}";
+            dto.Time ??= $"{localDt.Hour:00}:{localDt.Minute:00}";
+        }
     }
 
     private static AppointmentDto Map(Appointment a)

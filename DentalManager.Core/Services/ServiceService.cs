@@ -43,14 +43,26 @@ public class ServiceService : IServiceService
 
         var total = await query.CountAsync(ct);
 
-        var totalServices = await _ctx.Services.CountAsync(ct);
-        var activeServices = await _ctx.Services.CountAsync(s => s.IsActive, ct);
-        var totalCategories = await _ctx.ServiceCategories.CountAsync(ct);
+        var serviceCounts = await _ctx.Services
+            .AsNoTracking()
+            .GroupBy(_ => 1)
+            .Select(g => new
+            {
+                TotalServices = g.Count(),
+                ActiveServices = g.Count(s => s.IsActive)
+            })
+            .FirstOrDefaultAsync(ct);
+
+        var totalServices = serviceCounts?.TotalServices ?? 0;
+        var activeServices = serviceCounts?.ActiveServices ?? 0;
+        var totalCategories = await _ctx.ServiceCategories.AsNoTracking().CountAsync(ct);
 
         var items = await query
+            .AsSplitQuery()
             .OrderBy(x => x.Category.SortOrder)
             .ThenBy(x => x.SortOrder)
             .ThenBy(x => x.Name)
+            .ThenBy(x => x.Id)
             .Skip((q.Page - 1) * q.PageSize)
             .Take(q.PageSize)
             .ToListAsync(ct);

@@ -174,14 +174,9 @@ public class AuthService : IAuthService
 
     public async Task RevokeRefreshTokenAsync(string userId)
     {
-        var tokens = await _context.TlbRefreshTokens
+        await _context.TlbRefreshTokens
             .Where(r => r.UserId == userId && !r.IsRevoked)
-            .ToListAsync();
-
-        foreach (var token in tokens)
-            token.IsRevoked = true;
-
-        await _context.SaveChangesAsync();
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.IsRevoked, true));
     }
 
     public string GenerateCaptcha()

@@ -183,32 +183,38 @@ public class InsuranceService : IInsuranceService
         int? insuranceContractId,
         CancellationToken ct = default)
     {
-        // ۱. خدمت
-        var service = await _ctx.Services
+        // ۱. خدمت و قیمت پایه در یک کوئری سبک
+        var serviceInfo = await _ctx.Services
             .AsNoTracking()
-            .FirstOrDefaultAsync(s => s.Id == serviceId, ct)
+            .Where(s => s.Id == serviceId)
+            .Select(s => new
+            {
+                s.Name,
+                BasePrice = s.Tariffs
+                    .Where(st => st.TariffGroupId == tariffGroupId)
+                    .Select(st => (decimal?)st.Price)
+                    .FirstOrDefault()
+            })
+            .FirstOrDefaultAsync(ct)
             ?? throw new KeyNotFoundException($"Service {serviceId} not found");
 
         // ۲. تعرفه
-        var tariffGroup = await _ctx.TariffGroups
+        var tariffGroupName = await _ctx.TariffGroups
             .AsNoTracking()
-            .FirstOrDefaultAsync(t => t.Id == tariffGroupId, ct)
+            .Where(t => t.Id == tariffGroupId)
+            .Select(t => t.Name)
+            .FirstOrDefaultAsync(ct)
             ?? throw new KeyNotFoundException($"Tariff group {tariffGroupId} not found");
 
-        // ۳. قیمت پایه
-        var tariff = await _ctx.ServiceTariffs
-            .AsNoTracking()
-            .FirstOrDefaultAsync(st => st.ServiceId == serviceId && st.TariffGroupId == tariffGroupId, ct);
+        var basePrice = serviceInfo.BasePrice ?? 0;
 
-        var basePrice = tariff?.Price ?? 0;
-
-        // ۴. نتیجه
+        // ۳. نتیجه
         var result = new InsurancePriceCalculationDto
         {
             ServiceId = serviceId,
-            ServiceName = service.Name,
+            ServiceName = serviceInfo.Name,
             TariffGroupId = tariffGroupId,
-            TariffGroupName = tariffGroup.Name,
+            TariffGroupName = tariffGroupName,
             BasePrice = basePrice,
             InsuranceContractId = insuranceContractId,
             IsCovered = false,
@@ -221,32 +227,41 @@ public class InsuranceService : IInsuranceService
         if (!insuranceContractId.HasValue)
             return result;
 
-        // ۵. بیمه
-        var insurance = await _ctx.InsuranceContracts
+        // ۴. بیمه + پوشش خدمت در یک کوئری واحد
+        var insuranceInfo = await _ctx.InsuranceContracts
             .AsNoTracking()
-            .FirstOrDefaultAsync(i => i.Id == insuranceContractId.Value, ct);
-        if (insurance == null)
+            .Where(i => i.Id == insuranceContractId.Value)
+            .Select(i => new
+            {
+                i.Name,
+                i.CoveragePercent,
+                Coverage = i.Coverages
+                    .Where(c => c.ServiceId == serviceId)
+                    .Select(c => new
+                    {
+                        c.IsCovered,
+                        c.CoveragePercentOverride,
+                        c.MaxAmount
+                    })
+                    .FirstOrDefault()
+            })
+            .FirstOrDefaultAsync(ct);
+
+        if (insuranceInfo == null)
             return result;
 
-        result.InsuranceContractName = insurance.Name;
+        result.InsuranceContractName = insuranceInfo.Name;
 
-        // ۶. پوشش این خدمت توسط بیمه
-        var coverage = await _ctx.InsuranceServiceCoverages
-            .AsNoTracking()
-            .FirstOrDefaultAsync(c =>
-                c.InsuranceContractId == insuranceContractId.Value &&
-                c.ServiceId == serviceId, ct);
-
+        var coverage = insuranceInfo.Coverage;
         if (coverage == null || !coverage.IsCovered)
         {
-            // تحت پوشش نیست
             result.IsCovered = false;
             result.PatientShare = basePrice;
             return result;
         }
 
-        // ۷. درصد پوشش (اگر override دارد، همان)
-        var coveragePercent = coverage.CoveragePercentOverride ?? insurance.CoveragePercent;
+        // ۵. درصد پوشش (اگر override دارد، همان)
+        var coveragePercent = coverage.CoveragePercentOverride ?? insuranceInfo.CoveragePercent;
         var franchisePercent = 100 - coveragePercent;
 
         result.IsCovered = true;

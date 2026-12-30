@@ -13,7 +13,7 @@ public class DoctorService : IDoctorService
     public async Task<List<DoctorListItemDto>> GetActiveDoctorsAsync(CancellationToken ct = default)
     {
         return await _ctx.Doctors
-            .Include(d => d.User)
+            .AsNoTracking()
             .Where(d => d.User != null && d.User.IsActive == true)
             .OrderBy(d => d.User!.LastName)
             .ThenBy(d => d.User!.FirstName)

@@ -17,13 +17,11 @@ public class PatientNoteService : IPatientNoteService
         var items = await _ctx.PatientNotes
             .AsNoTracking()
             .Where(n => n.PatientFolderId == patientId)
+            .OrderByDescending(n => n.Priority == "high" ? 3 : n.Priority == "medium" ? 2 : 1)
+            .ThenByDescending(n => n.CreatedAt)
             .ToListAsync(ct);
 
-        return items
-            .OrderByDescending(n => PriorityWeight(n.Priority))
-            .ThenByDescending(n => n.CreatedAt)
-            .Select(Map)
-            .ToList();
+        return items.Select(Map).ToList();
     }
 
     public async Task<PatientNoteDto> CreateAsync(

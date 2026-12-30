@@ -93,8 +93,6 @@ public class PatientService : IPatientService
     public async Task<PatientListResult> GetListAsync(PatientQueryDto q, CancellationToken ct = default)
     {
         var query = _ctx.PatientFolders
-            .Include(p => p.InsuranceContract)
-            .Include(p => p.Appointments).ThenInclude(a => a.Doctor).ThenInclude(d => d.User)
             .AsNoTracking()
             .AsQueryable();
 
@@ -126,16 +124,42 @@ public class PatientService : IPatientService
             })
             .FirstOrDefaultAsync(ct);
 
-        var items = await query
-            .AsSplitQuery()
+        // فقط آخرین نوبت هر بیمار از طریق OUTER APPLY دریافت می‌شود (بدون لود تاریخچه کامل نوبت‌ها)
+        var rows = await query
             .OrderByDescending(p => p.CreatedAt)
             .Skip((q.Page - 1) * q.PageSize)
             .Take(q.PageSize)
+            .Select(p => new
+            {
+                Patient = p,
+                InsuranceContract = p.InsuranceContract,
+                LastAppointment = p.Appointments
+                    .OrderByDescending(a => a.ScheduledAt)
+                    .Select(a => new AppointmentSummaryDto
+                    {
+                        Id = a.Id,
+                        ScheduledAt = a.ScheduledAt,
+                        Status = a.Status,
+                        VisitType = a.VisitType,
+                        DoctorName = a.Doctor != null && a.Doctor.User != null
+                            ? (a.Doctor.User.FirstName + " " + a.Doctor.User.LastName).Trim()
+                            : ""
+                    })
+                    .FirstOrDefault()
+            })
             .ToListAsync(ct);
+
+        var mappedItems = rows.Select(r =>
+        {
+            r.Patient.InsuranceContract = r.InsuranceContract;
+            var dto = Map(r.Patient);
+            dto.LastAppointment = r.LastAppointment;
+            return dto;
+        }).ToList();
 
         return new PatientListResult
         {
-            Items = items.Select(Map).ToList(),
+            Items = mappedItems,
             Total = total,
             Page = q.Page,
             PageSize = q.PageSize,

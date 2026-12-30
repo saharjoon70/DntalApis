@@ -56,9 +56,16 @@ public class PaymentService : IPaymentService
             .Select(g => new { InvoiceId = g.Key, Paid = g.Sum(x => x.Amount + x.DiscountAmount) })
             .ToDictionaryAsync(x => x.InvoiceId, x => x.Paid, ct);
 
+        var existingByKey = existingInvoices.ToDictionary(x => x.InvoiceKey, StringComparer.OrdinalIgnoreCase);
+        var recordsBySession = records
+            .Where(r => !string.IsNullOrWhiteSpace(r.SessionId))
+            .GroupBy(r => r.SessionId!, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
+
         var activeKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var sessionIds = new HashSet<string>(sessions.Select(s => s.Id), StringComparer.OrdinalIgnoreCase);
         int seq = existingInvoices.Count + 1;
+        bool hasChanges = false;
 
         void UpsertInvoiceSnapshot(
             string invoiceKey,
@@ -75,8 +82,7 @@ public class PaymentService : IPaymentService
         {
             activeKeys.Add(invoiceKey);
 
-            var inv = existingInvoices.FirstOrDefault(x =>
-                string.Equals(x.InvoiceKey, invoiceKey, StringComparison.OrdinalIgnoreCase));
+            existingByKey.TryGetValue(invoiceKey, out var inv);
 
             var paid = inv != null ? paidByInvoiceId.GetValueOrDefault(inv.Id, 0m) : 0m;
             var remaining = Math.Max(0m, totalAmount - paid);
@@ -84,7 +90,8 @@ public class PaymentService : IPaymentService
                 ? InvoiceStatus.Paid
                 : (paid > 0m ? InvoiceStatus.Partial : InvoiceStatus.Unpaid);
 
-            if (inv == null)
+            bool isNew = inv == null;
+            if (isNew)
             {
                 inv = new PatientInvoice
                 {
@@ -94,43 +101,99 @@ public class PaymentService : IPaymentService
                     CreatedAt = DateTime.UtcNow
                 };
                 _ctx.PatientInvoices.Add(inv);
+                existingByKey[invoiceKey] = inv;
+                hasChanges = true;
             }
 
-            inv.SessionId = sessionId;
-            inv.SessionNumber = sessionNumber;
-            inv.Title = title;
-            inv.InvoiceDate = date;
-            inv.InvoiceTime = time;
-            inv.SubTotal = subTotal;
-            inv.DiscountAmount = discountAmount;
-            inv.InsuranceAmount = insuranceAmount;
-            inv.TotalAmount = totalAmount;
-            inv.PaidAmount = paid;
-            inv.RemainingAmount = remaining;
-            inv.Status = status;
-            inv.UpdatedAt = DateTime.UtcNow;
+            bool headerChanged = isNew
+                || inv!.SessionId != sessionId
+                || inv.SessionNumber != sessionNumber
+                || inv.Title != title
+                || inv.InvoiceDate != date
+                || inv.InvoiceTime != time
+                || inv.SubTotal != subTotal
+                || inv.DiscountAmount != discountAmount
+                || inv.InsuranceAmount != insuranceAmount
+                || inv.TotalAmount != totalAmount
+                || inv.PaidAmount != paid
+                || inv.RemainingAmount != remaining
+                || inv.Status != status;
 
-            if (inv.Items.Count > 0)
-                _ctx.PatientInvoiceItems.RemoveRange(inv.Items);
-
-            inv.Items = itemRecords.Select(r => new PatientInvoiceItem
+            if (headerChanged)
             {
-                OdontogramRecordId = r.Id,
-                ToothNo = (byte)Math.Clamp(r.ToothNo, 0, 255),
-                Title = !string.IsNullOrWhiteSpace(r.TreatmentLabel)
-                    ? r.TreatmentLabel
-                    : (!string.IsNullOrWhiteSpace(r.PlanLabel) ? r.PlanLabel : "درمان"),
-                BasePrice = r.Price,
-                DiscountAmount = r.DiscountAmount ?? 0m,
-                InsuranceAmount = r.InsuranceAmount ?? 0m,
-                FinalAmount = GetEffectiveRecordCost(r)
-            }).ToList();
+                inv!.SessionId = sessionId;
+                inv.SessionNumber = sessionNumber;
+                inv.Title = title;
+                inv.InvoiceDate = date;
+                inv.InvoiceTime = time;
+                inv.SubTotal = subTotal;
+                inv.DiscountAmount = discountAmount;
+                inv.InsuranceAmount = insuranceAmount;
+                inv.TotalAmount = totalAmount;
+                inv.PaidAmount = paid;
+                inv.RemainingAmount = remaining;
+                inv.Status = status;
+                inv.UpdatedAt = DateTime.UtcNow;
+                hasChanges = true;
+            }
+
+            bool itemsChanged = isNew || inv!.Items.Count != itemRecords.Count;
+            if (!itemsChanged)
+            {
+                var existingItems = inv!.Items as List<PatientInvoiceItem> ?? inv.Items.ToList();
+                for (int i = 0; i < itemRecords.Count; i++)
+                {
+                    var r = itemRecords[i];
+                    var ex = existingItems[i];
+                    var toothNo = (byte)Math.Clamp(r.ToothNo, 0, 255);
+                    var itemTitle = !string.IsNullOrWhiteSpace(r.TreatmentLabel)
+                        ? r.TreatmentLabel
+                        : (!string.IsNullOrWhiteSpace(r.PlanLabel) ? r.PlanLabel : "درمان");
+                    var disc = r.DiscountAmount ?? 0m;
+                    var ins = r.InsuranceAmount ?? 0m;
+                    var final = GetEffectiveRecordCost(r);
+
+                    if (ex.OdontogramRecordId != r.Id
+                        || ex.ToothNo != toothNo
+                        || ex.Title != itemTitle
+                        || ex.BasePrice != r.Price
+                        || ex.DiscountAmount != disc
+                        || ex.InsuranceAmount != ins
+                        || ex.FinalAmount != final)
+                    {
+                        itemsChanged = true;
+                        break;
+                    }
+                }
+            }
+
+            if (itemsChanged)
+            {
+                if (inv!.Items.Count > 0)
+                    _ctx.PatientInvoiceItems.RemoveRange(inv.Items);
+
+                inv.Items = itemRecords.Select(r => new PatientInvoiceItem
+                {
+                    OdontogramRecordId = r.Id,
+                    ToothNo = (byte)Math.Clamp(r.ToothNo, 0, 255),
+                    Title = !string.IsNullOrWhiteSpace(r.TreatmentLabel)
+                        ? r.TreatmentLabel
+                        : (!string.IsNullOrWhiteSpace(r.PlanLabel) ? r.PlanLabel : "درمان"),
+                    BasePrice = r.Price,
+                    DiscountAmount = r.DiscountAmount ?? 0m,
+                    InsuranceAmount = r.InsuranceAmount ?? 0m,
+                    FinalAmount = GetEffectiveRecordCost(r)
+                }).ToList();
+                hasChanges = true;
+            }
         }
 
         // ۱. فاکتور به ازای هر جلسه
         foreach (var sess in sessions)
         {
-            var sessRecords = records.Where(r => r.SessionId == sess.Id).ToList();
+            var sessRecords = recordsBySession.TryGetValue(sess.Id, out var matched)
+                ? matched
+                : new List<OdontogramRecord>();
             var rawTotal = sessRecords.Sum(GetEffectiveRecordCost);
 
             decimal sessionDiscount = 0m;
@@ -206,9 +269,13 @@ public class PaymentService : IPaymentService
             .ToList();
 
         if (staleInvoices.Count > 0)
+        {
             _ctx.PatientInvoices.RemoveRange(staleInvoices);
+            hasChanges = true;
+        }
 
-        await _ctx.SaveChangesAsync(ct);
+        if (hasChanges)
+            await _ctx.SaveChangesAsync(ct);
     }
 
     public async Task<PatientPaymentBundleDto> GetPatientBundleAsync(long patientId, CancellationToken ct = default)
@@ -225,6 +292,7 @@ public class PaymentService : IPaymentService
 
         var payments = await _ctx.PatientPayments
             .AsNoTracking()
+            .AsSplitQuery()
             .Include(p => p.PaymentMethod)
             .Include(p => p.Account)!.ThenInclude(a => a!.Bank)
             .Include(p => p.DiscountPreset)
@@ -324,14 +392,14 @@ public class PaymentService : IPaymentService
                 throw new InvalidOperationException("حساب بانکی یا دستگاه پز انتخاب‌شده معتبر نیست.");
         }
 
-        long? createdChequeId = null;
+        PatientCheque? createdCheque = null;
         if (dto.DepositCheque != null)
         {
             var bankExists = await _ctx.Banks.AnyAsync(b => b.Id == dto.DepositCheque.BankId && b.IsActive, ct);
             if (!bankExists)
                 throw new InvalidOperationException("بانک انتخاب‌شده برای چک معتبر نیست.");
 
-            var chq = new PatientCheque
+            createdCheque = new PatientCheque
             {
                 PatientFolderId = patientId,
                 BankId = dto.DepositCheque.BankId,
@@ -342,9 +410,7 @@ public class PaymentService : IPaymentService
                 Note = dto.DepositCheque.Note?.Trim(),
                 CreatedAt = DateTime.UtcNow
             };
-            _ctx.PatientCheques.Add(chq);
-            await _ctx.SaveChangesAsync(ct);
-            createdChequeId = chq.Id;
+            _ctx.PatientCheques.Add(createdCheque);
         }
 
         var receiptNo = $"{method.ReceiptPrefix}-{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() % 10000000}";
@@ -364,7 +430,7 @@ public class PaymentService : IPaymentService
             Treatment = dto.Treatment,
             Note = dto.Note?.Trim(),
             RefundTo = dto.RefundTo?.Trim(),
-            RelatedChequeId = createdChequeId,
+            RelatedCheque = createdCheque,
             PaidAt = DateTime.UtcNow
         };
 
