@@ -43,7 +43,7 @@ public class SmsNotifyRequestDto
     public string? Phone { get; set; }
     public string? RecipientName { get; set; }
     public string? RecipientRole { get; set; }   // patient | doctor | admin | secretary
-    public string? Template { get; set; }        // payment | refund | cheque | installment | debt_reminder
+    public string? Template { get; set; }        // payment | refund | cheque | installment | debt_reminder | appointment
     public string Message { get; set; } = "";
     public long? RelatedId { get; set; }
 }
@@ -60,13 +60,15 @@ public class SmsNotifyResponseDto
 public class AppNotificationDto
 {
     public string Id { get; set; } = "";
-    public string Category { get; set; } = "";   // payment | refund | cheque | installment
+    public string Category { get; set; } = "";   // appointment | payment | refund | cheque | installment | debtor
     public string Severity { get; set; } = "info"; // info | success | warning | danger
     public string Title { get; set; } = "";
     public string Message { get; set; } = "";
     public bool Essential { get; set; }
     public long? PatientId { get; set; }
     public string? PatientName { get; set; }
+    public string? Phone { get; set; }
+    public bool SmsSuggested { get; set; }
     public string? DueDate { get; set; }
     public decimal? Amount { get; set; }
     public DateTime CreatedAt { get; set; }

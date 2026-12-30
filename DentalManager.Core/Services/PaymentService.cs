@@ -1,4 +1,5 @@
-﻿using DentalManager.Application.DTOs.Payments;
+﻿using System.Globalization;
+using DentalManager.Application.DTOs.Payments;
 using DentalManager.Application.Interfaces;
 using DentalManager.Domain.Entities;
 using DentalManager.Infrastructure.Data;
@@ -1019,15 +1020,30 @@ public class PaymentService : IPaymentService
         else if (kind == "deposit")
             query = query.Where(p => p.PaymentMethod.IsDeposit);
 
-        if (!string.IsNullOrWhiteSpace(q.FromDate) && DateTime.TryParse(q.FromDate.Trim(), out var fromDt))
+        DateTime? fromDt = null;
+        DateTime? toDt = null;
+
+        if (!string.IsNullOrWhiteSpace(q.FromDate) && TryParseFilterDate(q.FromDate, out var parsedFrom))
+            fromDt = parsedFrom;
+
+        if (!string.IsNullOrWhiteSpace(q.ToDate) && TryParseFilterDate(q.ToDate, out var parsedTo))
+            toDt = parsedTo;
+
+        // اگر کاربر اشتباهاً تاریخ شروع را بعد از پایان انتخاب کرد، بازه به‌صورت خودکار مرتب شود
+        if (fromDt.HasValue && toDt.HasValue && fromDt.Value > toDt.Value)
+            (fromDt, toDt) = (toDt, fromDt);
+
+        if (fromDt.HasValue)
         {
-            var fromUtc = new DateTimeOffset(fromDt.Date, offset).UtcDateTime;
+            var fromUnspecified = DateTime.SpecifyKind(fromDt.Value.Date, DateTimeKind.Unspecified);
+            var fromUtc = new DateTimeOffset(fromUnspecified, offset).UtcDateTime;
             query = query.Where(p => p.PaidAt >= fromUtc);
         }
 
-        if (!string.IsNullOrWhiteSpace(q.ToDate) && DateTime.TryParse(q.ToDate.Trim(), out var toDt))
+        if (toDt.HasValue)
         {
-            var toExclusiveUtc = new DateTimeOffset(toDt.Date.AddDays(1), offset).UtcDateTime;
+            var toExclusiveUnspecified = DateTime.SpecifyKind(toDt.Value.Date.AddDays(1), DateTimeKind.Unspecified);
+            var toExclusiveUtc = new DateTimeOffset(toExclusiveUnspecified, offset).UtcDateTime;
             query = query.Where(p => p.PaidAt < toExclusiveUtc);
         }
 
@@ -1156,6 +1172,49 @@ public class PaymentService : IPaymentService
             TotalDiscount = totals?.TotalDiscount ?? 0m,
             NetAmount = totalAmount - totalRefund
         };
+    }
+
+    private static bool TryParseFilterDate(string? raw, out DateTime gregorianDate)
+    {
+        gregorianDate = default;
+        if (string.IsNullOrWhiteSpace(raw)) return false;
+
+        // تبدیل ارقام فارسی و عربی به انگلیسی و یکدست‌سازی جداکننده
+        var normalized = new string(raw.Trim().Select(ch => ch switch
+        {
+            >= '۰' and <= '۹' => (char)('0' + (ch - '۰')),
+            >= '٠' and <= '٩' => (char)('0' + (ch - '٠')),
+            '/' => '-',
+            _ => ch
+        }).ToArray());
+
+        if (normalized.Length > 10)
+            normalized = normalized[..10];
+
+        var parts = normalized.Split('-');
+        if (parts.Length == 3
+            && int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var y)
+            && int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var m)
+            && int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out var d))
+        {
+            try
+            {
+                if (y >= 1200 && y <= 1600)
+                {
+                    var pc = new PersianCalendar();
+                    gregorianDate = pc.ToDateTime(y, m, d, 0, 0, 0, 0);
+                    return true;
+                }
+                gregorianDate = new DateTime(y, m, d);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        return DateTime.TryParse(normalized, CultureInfo.InvariantCulture, DateTimeStyles.None, out gregorianDate);
     }
 
     public async Task<CashierDebtorsResultDto> GetDebtorsAsync(
@@ -1415,14 +1474,79 @@ public class PaymentService : IPaymentService
     {
         var isPrivileged = string.IsNullOrWhiteSpace(role)
             || role.Contains("Admin", StringComparison.OrdinalIgnoreCase)
+            || role.Contains("Manager", StringComparison.OrdinalIgnoreCase)
             || role.Contains("Doctor", StringComparison.OrdinalIgnoreCase)
-            || role.Contains("Financial", StringComparison.OrdinalIgnoreCase);
+            || role.Contains("Financial", StringComparison.OrdinalIgnoreCase)
+            || role.Contains("مدیر", StringComparison.OrdinalIgnoreCase)
+            || role.Contains("دکتر", StringComparison.OrdinalIgnoreCase)
+            || role.Contains("پزشک", StringComparison.OrdinalIgnoreCase)
+            || role.Contains("مالی", StringComparison.OrdinalIgnoreCase);
 
         var nowLocal = DateTimeOffset.Now;
         var todayStartUtc = new DateTimeOffset(nowLocal.Date, nowLocal.Offset).UtcDateTime;
+        var tomorrowStartUtc = new DateTimeOffset(nowLocal.Date.AddDays(1), nowLocal.Offset).UtcDateTime;
+        var pc = new PersianCalendar();
+        var jy = pc.GetYear(nowLocal.Date);
+        var jm = pc.GetMonth(nowLocal.Date);
+        var jd = pc.GetDayOfMonth(nowLocal.Date);
+        var todayJalaliDash = $"{jy:0000}-{jm:00}-{jd:00}";
+        var todayJalaliSlash = $"{jy:0000}/{jm:00}/{jd:00}";
         var notifications = new List<AppNotificationDto>();
 
-        // ۱. چک‌های در انتظار یا برگشتی (ضروری برای پزشک، ادمین و منشی)
+        // ۱. نوبت‌های امروز (یادآوری برای مدیر، پزشک و منشی + پیشنهاد پیامک)
+        var todayAppointments = await _ctx.Appointments
+            .AsNoTracking()
+            .Where(a =>
+                (a.Status == AppointmentStatus.Scheduled || a.Status == AppointmentStatus.Moved) &&
+                (a.Date == todayJalaliDash
+                    || a.Date == todayJalaliSlash
+                    || ((a.Date == null || a.Date == "") && a.ScheduledAt >= todayStartUtc && a.ScheduledAt < tomorrowStartUtc)))
+            .OrderBy(a => a.Time)
+            .ThenBy(a => a.ScheduledAt)
+            .Take(15)
+            .Select(a => new
+            {
+                a.Id,
+                a.PatientFolderId,
+                PatientName = (a.PatientFolder.FirstName + " " + a.PatientFolder.LastName).Trim(),
+                PatientPhone = a.PatientFolder.Phone,
+                DoctorName = ((a.Doctor.User.FirstName ?? "") + " " + (a.Doctor.User.LastName ?? "")).Trim(),
+                a.Time,
+                a.VisitType,
+                a.TreatmentPlanTitle,
+                a.ScheduledAt
+            })
+            .ToListAsync(ct);
+
+        foreach (var a in todayAppointments)
+        {
+            var timeStr = !string.IsNullOrWhiteSpace(a.Time)
+                ? a.Time.Trim()
+                : a.ScheduledAt.ToLocalTime().ToString("HH:mm");
+            var doctorPart = !string.IsNullOrWhiteSpace(a.DoctorName) ? $" · دکتر {a.DoctorName}" : "";
+            var visitPart = !string.IsNullOrWhiteSpace(a.VisitType)
+                ? a.VisitType
+                : (!string.IsNullOrWhiteSpace(a.TreatmentPlanTitle) ? a.TreatmentPlanTitle : "ویزیت");
+
+            notifications.Add(new AppNotificationDto
+            {
+                Id = $"appt-{a.Id}",
+                Category = "appointment",
+                Severity = "info",
+                Title = $"نوبت امروز ساعت {timeStr}",
+                Message = $"{a.PatientName} — {visitPart}{doctorPart}",
+                Essential = true,
+                PatientId = a.PatientFolderId,
+                PatientName = a.PatientName,
+                Phone = a.PatientPhone,
+                SmsSuggested = true,
+                DueDate = todayJalaliSlash,
+                CreatedAt = a.ScheduledAt,
+                Route = "/Appointment-List"
+            });
+        }
+
+        // ۲. چک‌های در انتظار یا برگشتی (ضروری برای مدیر، پزشک و منشی + پیشنهاد پیامک)
         var cheques = await _ctx.PatientCheques
             .AsNoTracking()
             .Where(c => c.Status == ChequeStatus.Pending || c.Status == ChequeStatus.Bounced)
@@ -1434,6 +1558,7 @@ public class PaymentService : IPaymentService
                 c.Id,
                 c.PatientFolderId,
                 PatientName = (c.PatientFolder.FirstName + " " + c.PatientFolder.LastName).Trim(),
+                PatientPhone = c.PatientFolder.Phone,
                 BankName = c.Bank.Name,
                 c.Number,
                 c.Amount,
@@ -1456,6 +1581,8 @@ public class PaymentService : IPaymentService
                 Essential = true,
                 PatientId = c.PatientFolderId,
                 PatientName = c.PatientName,
+                Phone = c.PatientPhone,
+                SmsSuggested = true,
                 DueDate = c.DueDate,
                 Amount = c.Amount,
                 CreatedAt = c.CreatedAt,
@@ -1463,7 +1590,52 @@ public class PaymentService : IPaymentService
             });
         }
 
-        // ۲. اقساط معوق یا در انتظار (معوق برای همه، در انتظار برای پزشک/ادمین)
+        // ۳. بدهکاران (مدیر/پزشک تا ۸ نفر، منشی تا ۵ نفر برای پیگیری و پیامک)
+        var debtors = await _ctx.PatientInvoices
+            .AsNoTracking()
+            .Where(i => i.RemainingAmount > 0m)
+            .GroupBy(i => new
+            {
+                i.PatientFolderId,
+                i.PatientFolder.FirstName,
+                i.PatientFolder.LastName,
+                i.PatientFolder.Phone
+            })
+            .Select(g => new
+            {
+                PatientId = g.Key.PatientFolderId,
+                PatientName = (g.Key.FirstName + " " + g.Key.LastName).Trim(),
+                PatientPhone = g.Key.Phone,
+                UnpaidCount = g.Count(),
+                TotalDebt = g.Sum(x => x.RemainingAmount),
+                LastInvoiceDate = g.Max(x => x.InvoiceDate)
+            })
+            .OrderByDescending(d => d.TotalDebt)
+            .Take(isPrivileged ? 8 : 5)
+            .ToListAsync(ct);
+
+        foreach (var d in debtors)
+        {
+            notifications.Add(new AppNotificationDto
+            {
+                Id = $"debt-{d.PatientId}-{(long)d.TotalDebt}",
+                Category = "debtor",
+                Severity = "warning",
+                Title = "یادآوری بدهی بیمار",
+                Message = $"{d.PatientName} — {d.UnpaidCount} فاکتور تسویه‌نشده",
+                Essential = false,
+                PatientId = d.PatientId,
+                PatientName = d.PatientName,
+                Phone = d.PatientPhone,
+                SmsSuggested = true,
+                DueDate = d.LastInvoiceDate,
+                Amount = d.TotalDebt,
+                CreatedAt = todayStartUtc.AddMinutes(-1),
+                Route = "/Payment-Transaction"
+            });
+        }
+
+        // ۴. اقساط معوق یا در انتظار (معوق برای همه، در انتظار برای مدیر/پزشک)
         var instQuery = _ctx.PatientInstallments
             .AsNoTracking()
             .Where(i => isPrivileged
@@ -1479,6 +1651,7 @@ public class PaymentService : IPaymentService
                 i.Id,
                 i.PatientFolderId,
                 PatientName = (i.PatientFolder.FirstName + " " + i.PatientFolder.LastName).Trim(),
+                PatientPhone = i.PatientFolder.Phone,
                 i.Treatment,
                 i.Number,
                 i.Total,
@@ -1502,6 +1675,8 @@ public class PaymentService : IPaymentService
                 Essential = overdue,
                 PatientId = i.PatientFolderId,
                 PatientName = i.PatientName,
+                Phone = i.PatientPhone,
+                SmsSuggested = overdue,
                 DueDate = i.DueDate,
                 Amount = i.Amount,
                 CreatedAt = i.CreatedAt,
@@ -1509,7 +1684,7 @@ public class PaymentService : IPaymentService
             });
         }
 
-        // ۳. پرداخت‌ها و بازگشت وجه امروز (همه برای پزشک/ادمین، بازگشت‌ها برای منشی هم نمایش داده می‌شود)
+        // ۵. پرداخت‌ها و بازگشت وجه امروز (همه برای مدیر/پزشک، بازگشت‌ها برای منشی هم نمایش داده می‌شود)
         var payQuery = _ctx.PatientPayments
             .AsNoTracking()
             .Where(p => p.PaidAt >= todayStartUtc);
@@ -1525,6 +1700,7 @@ public class PaymentService : IPaymentService
                 p.Id,
                 p.PatientFolderId,
                 PatientName = (p.PatientFolder.FirstName + " " + p.PatientFolder.LastName).Trim(),
+                PatientPhone = p.PatientFolder.Phone,
                 MethodTitle = p.PaymentMethod.Title,
                 IsRefund = p.PaymentMethod.IsRefund,
                 IsDeposit = p.PaymentMethod.IsDeposit,
@@ -1546,6 +1722,8 @@ public class PaymentService : IPaymentService
                 Essential = p.IsRefund,
                 PatientId = p.PatientFolderId,
                 PatientName = p.PatientName,
+                Phone = p.PatientPhone,
+                SmsSuggested = true,
                 Amount = p.Amount,
                 CreatedAt = p.PaidAt,
                 Route = "/Payment-Transaction"
@@ -1553,8 +1731,9 @@ public class PaymentService : IPaymentService
         }
 
         return notifications
-            .OrderByDescending(n => n.CreatedAt)
-            .Take(25)
+            .OrderByDescending(n => n.Essential)
+            .ThenByDescending(n => n.CreatedAt)
+            .Take(40)
             .ToList();
     }
 }

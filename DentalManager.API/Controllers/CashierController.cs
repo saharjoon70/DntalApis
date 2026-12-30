@@ -64,8 +64,12 @@ public class CashierController : ControllerBase
     [HttpGet("notifications")]
     public async Task<ActionResult<List<AppNotificationDto>>> GetNotifications(CancellationToken ct)
     {
-        var role = User.FindFirstValue(ClaimTypes.Role);
-        return Ok(await _service.GetFinancialNotificationsAsync(role, ct));
+        var roles = string.Join(",", User.FindAll(ClaimTypes.Role)
+            .Concat(User.FindAll("role"))
+            .Select(c => c.Value)
+            .Where(v => !string.IsNullOrWhiteSpace(v))
+            .Distinct(StringComparer.OrdinalIgnoreCase));
+        return Ok(await _service.GetFinancialNotificationsAsync(roles, ct));
     }
 
     [HttpPost("notify-sms")]
