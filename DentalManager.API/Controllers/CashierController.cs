@@ -4,7 +4,6 @@ using DentalManager.Application.Interfaces;
 using DentalManager.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-
 namespace DentalManager.API.Controllers;
 
 [ApiController]
