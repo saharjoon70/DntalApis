@@ -61,6 +61,11 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
     public virtual DbSet<BackupRecord> BackupRecords => Set<BackupRecord>();
     public virtual DbSet<BackupSetting> BackupSettings => Set<BackupSetting>();
 
+    // ═══ ماژول لابراتوار دندانپزشکی ═══
+    public virtual DbSet<Laboratory> Laboratories => Set<Laboratory>();
+    public virtual DbSet<LabOrder> LabOrders => Set<LabOrder>();
+    public virtual DbSet<LabOrderItem> LabOrderItems => Set<LabOrderItem>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -980,6 +985,118 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
                 IncludeMedia = true,
                 UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)
             });
+        });
+
+        // ═══ Laboratory ═══
+        modelBuilder.Entity<Laboratory>(entity =>
+        {
+            entity.ToTable("Laboratories");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Name).HasMaxLength(160).IsRequired();
+            entity.Property(e => e.OwnerName).HasMaxLength(120);
+            entity.Property(e => e.Phone).HasMaxLength(30);
+            entity.Property(e => e.Mobile).HasMaxLength(30);
+            entity.Property(e => e.Address).HasMaxLength(400);
+            entity.Property(e => e.Email).HasMaxLength(150);
+            entity.Property(e => e.Specialty).HasMaxLength(200);
+            entity.Property(e => e.Notes).HasMaxLength(600);
+            entity.HasIndex(e => e.Name);
+            entity.HasIndex(e => e.OwnerName);
+            entity.HasIndex(e => e.IsActive);
+        });
+
+        // ═══ LabOrder ═══
+        modelBuilder.Entity<LabOrder>(entity =>
+        {
+            entity.ToTable("LabOrders");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.OrderNumber).HasMaxLength(40).IsRequired();
+            entity.Property(e => e.OrderDate).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.DueDate).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.DueTime).HasMaxLength(10);
+            entity.Property(e => e.TryInDate).HasMaxLength(20);
+            entity.Property(e => e.Priority).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.CaseType).HasMaxLength(30).IsRequired();
+            entity.Property(e => e.ImpressionType).HasMaxLength(40);
+            entity.Property(e => e.EnclosureNotes).HasMaxLength(400);
+            entity.Property(e => e.DigitalFileLink).HasMaxLength(300);
+            entity.Property(e => e.RemakeReason).HasMaxLength(500);
+            entity.Property(e => e.Notes).HasMaxLength(1500);
+            entity.Property(e => e.LabNotes).HasMaxLength(1000);
+            entity.Property(e => e.PaymentStatus).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.CreatedByUserId).HasMaxLength(450);
+
+            entity.Property(e => e.TotalAmount).HasPrecision(18, 2);
+            entity.Property(e => e.DiscountAmount).HasPrecision(18, 2);
+            entity.Property(e => e.PaidAmount).HasPrecision(18, 2);
+            entity.Property(e => e.RemainingAmount).HasPrecision(18, 2);
+
+            entity.HasIndex(e => e.OrderNumber).IsUnique();
+            entity.HasIndex(e => e.Status);
+            entity.HasIndex(e => e.OrderDate);
+            entity.HasIndex(e => e.DueDate);
+            entity.HasIndex(e => e.PatientFolderId);
+            entity.HasIndex(e => e.DoctorId);
+            entity.HasIndex(e => e.LaboratoryId);
+
+            entity.HasOne(e => e.PatientFolder)
+                  .WithMany()
+                  .HasForeignKey(e => e.PatientFolderId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.Doctor)
+                  .WithMany()
+                  .HasForeignKey(e => e.DoctorId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.Laboratory)
+                  .WithMany(l => l.Orders)
+                  .HasForeignKey(e => e.LaboratoryId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.OriginalOrder)
+                  .WithMany()
+                  .HasForeignKey(e => e.OriginalOrderId)
+                  .OnDelete(DeleteBehavior.NoAction);
+        });
+
+        // ═══ LabOrderItem ═══
+        modelBuilder.Entity<LabOrderItem>(entity =>
+        {
+            entity.ToTable("LabOrderItems");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.ServiceCode).HasMaxLength(80).IsRequired();
+            entity.Property(e => e.ServiceTitle).HasMaxLength(150).IsRequired();
+            entity.Property(e => e.Category).HasMaxLength(40);
+            entity.Property(e => e.Material).HasMaxLength(100);
+            entity.Property(e => e.RestorationType).HasMaxLength(80);
+            entity.Property(e => e.Arch).HasMaxLength(20);
+            entity.Property(e => e.ShadeGuide).HasMaxLength(40);
+            entity.Property(e => e.Shade).HasMaxLength(30);
+            entity.Property(e => e.StumpShade).HasMaxLength(30);
+            entity.Property(e => e.Margin).HasMaxLength(40);
+            entity.Property(e => e.Occlusion).HasMaxLength(40);
+            entity.Property(e => e.Thickness).HasMaxLength(20);
+            entity.Property(e => e.SurfaceFinish).HasMaxLength(40);
+            entity.Property(e => e.PonticDesign).HasMaxLength(40);
+            entity.Property(e => e.ContactType).HasMaxLength(40);
+            entity.Property(e => e.ImplantSystem).HasMaxLength(80);
+            entity.Property(e => e.ImplantConnection).HasMaxLength(40);
+            entity.Property(e => e.ImplantRetention).HasMaxLength(40);
+            entity.Property(e => e.AbutmentType).HasMaxLength(40);
+            entity.Property(e => e.ImplantPlatform).HasMaxLength(40);
+            entity.Property(e => e.PricingMethod).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.Notes).HasMaxLength(600);
+
+            entity.Property(e => e.UnitPrice).HasPrecision(18, 2);
+            entity.Property(e => e.TotalPrice).HasPrecision(18, 2);
+
+            entity.HasIndex(e => e.LabOrderId);
+
+            entity.HasOne(e => e.LabOrder)
+                  .WithMany(o => o.Items)
+                  .HasForeignKey(e => e.LabOrderId)
+                  .OnDelete(DeleteBehavior.Cascade);
         });
         OnModelCreatingPartial(modelBuilder);
     }

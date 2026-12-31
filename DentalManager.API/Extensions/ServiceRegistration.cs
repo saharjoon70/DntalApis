@@ -34,6 +34,7 @@ public static class ServiceRegistration
         services.AddScoped<IBackupService, BackupService>();
         services.AddHostedService<AutoBackupBackgroundService>();
         services.AddScoped<IConsentService, ConsentService>();
+        services.AddScoped<ILabService, LabService>();
         // ========== Repository ها ==========
 
 

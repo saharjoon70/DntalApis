@@ -1546,6 +1546,58 @@ public class PaymentService : IPaymentService
             });
         }
 
+        // ۱.۵ سفارش‌های لابراتوار آماده تحویل، امروز موعد تحویل یا سررسیدگذشته (مدیر، پزشک و منشی)
+        var labOrdersAlert = await _ctx.LabOrders
+            .AsNoTracking()
+            .Where(o =>
+                o.Status == LabOrderStatus.Ready ||
+                (o.Status != LabOrderStatus.Delivered &&
+                 o.Status != LabOrderStatus.Cancelled &&
+                 string.Compare(o.DueDate, todayJalaliDash) <= 0))
+            .OrderByDescending(o => o.Status == LabOrderStatus.Ready)
+            .ThenBy(o => o.DueDate)
+            .Take(12)
+            .Select(o => new
+            {
+                o.Id,
+                o.OrderNumber,
+                o.PatientFolderId,
+                PatientName = (o.PatientFolder.FirstName + " " + o.PatientFolder.LastName).Trim(),
+                PatientPhone = o.PatientFolder.Phone,
+                LabName = o.Laboratory.Name,
+                o.DueDate,
+                o.DueTime,
+                o.Status,
+                o.ReadyAt,
+                o.CreatedAt
+            })
+            .ToListAsync(ct);
+
+        foreach (var l in labOrdersAlert)
+        {
+            var isReady = l.Status == LabOrderStatus.Ready;
+            var isOverdue = !isReady && string.CompareOrdinal(l.DueDate, todayJalaliDash) < 0;
+            var timePart = !string.IsNullOrWhiteSpace(l.DueTime) ? $" ساعت {l.DueTime}" : "";
+            notifications.Add(new AppNotificationDto
+            {
+                Id = $"lab-{l.Id}-{l.Status}",
+                Category = "lab",
+                Severity = isReady ? "success" : (isOverdue ? "danger" : "warning"),
+                Title = isReady
+                    ? "سفارش لابراتوار آماده شد"
+                    : (isOverdue ? "تأخیر در آماده‌سازی سفارش لابراتوار" : "موعد تحویل لابراتوار امروز"),
+                Message = $"{l.OrderNumber} — {l.PatientName} ({l.LabName}) · تحویل: {l.DueDate.Replace('-', '/')}{timePart}",
+                Essential = true,
+                PatientId = l.PatientFolderId,
+                PatientName = l.PatientName,
+                Phone = l.PatientPhone,
+                SmsSuggested = true,
+                DueDate = l.DueDate,
+                CreatedAt = l.ReadyAt ?? l.CreatedAt,
+                Route = "/Lab-Management"
+            });
+        }
+
         // ۲. چک‌های در انتظار یا برگشتی (ضروری برای مدیر، پزشک و منشی + پیشنهاد پیامک)
         var cheques = await _ctx.PatientCheques
             .AsNoTracking()
@@ -1733,7 +1785,7 @@ public class PaymentService : IPaymentService
         return notifications
             .OrderByDescending(n => n.Essential)
             .ThenByDescending(n => n.CreatedAt)
-            .Take(40)
+            .Take(50)
             .ToList();
     }
 }

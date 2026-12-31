@@ -43,7 +43,7 @@ public class SmsNotifyRequestDto
     public string? Phone { get; set; }
     public string? RecipientName { get; set; }
     public string? RecipientRole { get; set; }   // patient | doctor | admin | secretary
-    public string? Template { get; set; }        // payment | refund | cheque | installment | debt_reminder | appointment
+    public string? Template { get; set; }        // payment | refund | cheque | installment | debt_reminder | appointment | lab
     public string Message { get; set; } = "";
     public long? RelatedId { get; set; }
 }
@@ -60,7 +60,7 @@ public class SmsNotifyResponseDto
 public class AppNotificationDto
 {
     public string Id { get; set; } = "";
-    public string Category { get; set; } = "";   // appointment | payment | refund | cheque | installment | debtor
+    public string Category { get; set; } = "";   // appointment | lab | payment | refund | cheque | installment | debtor
     public string Severity { get; set; } = "info"; // info | success | warning | danger
     public string Title { get; set; } = "";
     public string Message { get; set; } = "";
