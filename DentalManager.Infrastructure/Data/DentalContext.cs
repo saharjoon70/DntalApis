@@ -77,6 +77,10 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
     public virtual DbSet<InventoryStocktaking> InventoryStocktakings => Set<InventoryStocktaking>();
     public virtual DbSet<InventoryStocktakingLine> InventoryStocktakingLines => Set<InventoryStocktakingLine>();
 
+    // ═══ ماژول تجهیزات، خرید/فروش و تعمیرات ═══
+    public virtual DbSet<ClinicEquipment> ClinicEquipments => Set<ClinicEquipment>();
+    public virtual DbSet<EquipmentMovement> EquipmentMovements => Set<EquipmentMovement>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -1258,6 +1262,66 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
                   .WithMany(i => i.StocktakingLines)
                   .HasForeignKey(e => e.InventoryItemId)
                   .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ═══ Equipment & Repairs ═══
+        modelBuilder.Entity<ClinicEquipment>(entity =>
+        {
+            entity.ToTable("ClinicEquipments");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Code).HasMaxLength(40).IsRequired();
+            entity.Property(e => e.Name).HasMaxLength(180).IsRequired();
+            entity.Property(e => e.Category).HasMaxLength(60).IsRequired();
+            entity.Property(e => e.Brand).HasMaxLength(100);
+            entity.Property(e => e.Model).HasMaxLength(100);
+            entity.Property(e => e.SerialNumber).HasMaxLength(100);
+            entity.Property(e => e.Status).HasMaxLength(30).IsRequired();
+            entity.Property(e => e.Location).HasMaxLength(120);
+            entity.Property(e => e.WarrantyUntil).HasMaxLength(20);
+            entity.Property(e => e.PurchaseDate).HasMaxLength(20);
+            entity.Property(e => e.PurchasePrice).HasPrecision(18, 2);
+            entity.Property(e => e.SupplierName).HasMaxLength(160);
+            entity.Property(e => e.InvoiceNumber).HasMaxLength(60);
+            entity.Property(e => e.Notes).HasMaxLength(800);
+            entity.HasIndex(e => e.Code).IsUnique();
+            entity.HasIndex(e => e.Status);
+        });
+
+        modelBuilder.Entity<EquipmentMovement>(entity =>
+        {
+            entity.ToTable("EquipmentMovements");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.RecordNumber).HasMaxLength(40).IsRequired();
+            entity.Property(e => e.EquipmentName).HasMaxLength(180).IsRequired();
+            entity.Property(e => e.Type).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.Status).HasMaxLength(30).IsRequired();
+            entity.Property(e => e.PartyName).HasMaxLength(160).IsRequired();
+            entity.Property(e => e.PartyPhone).HasMaxLength(40);
+            entity.Property(e => e.HandedOverTo).HasMaxLength(160);
+            entity.Property(e => e.HandedOverBy).HasMaxLength(160);
+            entity.Property(e => e.HandoverDate).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.ExpectedReturnDate).HasMaxLength(20);
+            entity.Property(e => e.ActualReturnDate).HasMaxLength(20);
+            entity.Property(e => e.InvoiceNumber).HasMaxLength(60);
+            entity.Property(e => e.TotalAmount).HasPrecision(18, 2);
+            entity.Property(e => e.DepositAmount).HasPrecision(18, 2);
+            entity.Property(e => e.FinalPaidAmount).HasPrecision(18, 2);
+            entity.Property(e => e.PaidAmount).HasPrecision(18, 2);
+            entity.Property(e => e.RemainingAmount).HasPrecision(18, 2);
+            entity.Property(e => e.PaymentDirection).HasMaxLength(10).IsRequired();
+            entity.Property(e => e.PaymentMethod).HasMaxLength(30);
+            entity.Property(e => e.PaymentStatus).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.IssueDescription).HasMaxLength(1000);
+            entity.Property(e => e.Notes).HasMaxLength(800);
+            entity.Property(e => e.CreatedByUserId).HasMaxLength(450);
+            entity.HasIndex(e => e.RecordNumber).IsUnique();
+            entity.HasIndex(e => e.EquipmentId);
+            entity.HasIndex(e => e.Type);
+            entity.HasIndex(e => e.Status);
+            entity.HasOne(e => e.Equipment)
+                  .WithMany(q => q.Movements)
+                  .HasForeignKey(e => e.EquipmentId)
+                  .OnDelete(DeleteBehavior.Cascade);
         });
         OnModelCreatingPartial(modelBuilder);
     }

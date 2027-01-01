@@ -77,6 +77,7 @@ using (var scope = app.Services.CreateScope())
     await ServiceSeedData.SeedAsync(ctx);
     await LabSchemaInitializer.EnsureLabTablesAsync(ctx);
     await InventorySchemaInitializer.EnsureInventoryTablesAsync(ctx);
+    await EquipmentSchemaInitializer.EnsureEquipmentTablesAsync(ctx);
 }
 
 // گرم‌کردن غیرمسدودکننده EF Core و connection pool در پس‌زمینه تا اولین لاگین و صفحه‌ی بیماران سریع باشد

@@ -36,6 +36,7 @@ public static class ServiceRegistration
         services.AddScoped<IConsentService, ConsentService>();
         services.AddScoped<ILabService, LabService>();
         services.AddScoped<IInventoryService, InventoryService>();
+        services.AddScoped<IEquipmentService, EquipmentService>();
         // ========== Repository ها ==========
 
 
