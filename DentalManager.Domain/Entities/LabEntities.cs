@@ -77,6 +77,7 @@ public class LabOrder
     public decimal PaidAmount { get; set; }
     public decimal RemainingAmount { get; set; }
     public string PaymentStatus { get; set; } = "unpaid";  // unpaid | partial | paid
+    public string? PaymentMethod { get; set; }             // cash | card | pos | cheque | credit | mixed
 
     // ممیزی
     public string? CreatedByUserId { get; set; }

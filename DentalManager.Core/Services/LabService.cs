@@ -70,32 +70,38 @@ public class LabService : ILabService
 
     private static string GetStatusLabel(short status) => status switch
     {
-        LabOrderStatus.Registered => "ثبت‌شده",
-        LabOrderStatus.Sent => "ارسال به لابراتوار",
-        LabOrderStatus.InProgress => "در حال ساخت",
-        LabOrderStatus.TryIn => "مرحله پرو",
-        LabOrderStatus.Ready => "آماده تحویل",
-        LabOrderStatus.Delivered => "تحویل‌شده",
-        LabOrderStatus.NeedsRevision => "نیاز به اصلاح",
+        LabOrderStatus.Registered => "ثبت در مطب (ارسال‌نشده)",
+        LabOrderStatus.Sent => "ارسال‌شده به لابراتوار",
+        LabOrderStatus.InProgress => "نزد لابراتوار (پیگیری)",
+        LabOrderStatus.TryIn => "مرحله پرو در مطب",
+        LabOrderStatus.Ready => "رسیده به مطب (آماده بیمار)",
+        LabOrderStatus.Delivered => "تحویل به بیمار",
+        LabOrderStatus.NeedsRevision => "برگشتی برای اصلاح",
         LabOrderStatus.Cancelled => "لغو شده",
         _ => "نامشخص"
     };
 
     private static (decimal Total, decimal Discount, decimal Paid, decimal Remaining, string PaymentStatus) ComputeFinancials(
         IEnumerable<LabOrderItemUpsertDto> items,
+        decimal? manualTotalAmount,
         decimal rawDiscount,
         decimal rawPaid)
     {
-        var total = items.Sum(i => i.TotalPrice > 0 ? i.TotalPrice : Math.Max(0, i.UnitPrice * Math.Max(1, i.Quantity)));
+        var itemsSum = items.Sum(i => i.TotalPrice > 0 ? i.TotalPrice : Math.Max(0, i.UnitPrice * Math.Max(1, i.Quantity)));
+        var total = manualTotalAmount.HasValue && manualTotalAmount.Value >= 0m
+            ? manualTotalAmount.Value
+            : itemsSum;
         var discount = Math.Clamp(rawDiscount, 0m, total);
         var payable = Math.Max(0m, total - discount);
-        var paid = Math.Clamp(rawPaid, 0m, payable);
+        var paid = total <= 0m ? Math.Max(0m, rawPaid) : Math.Clamp(rawPaid, 0m, payable);
         var remaining = Math.Max(0m, payable - paid);
-        var status = remaining <= 0m && payable > 0m
-            ? "paid"
-            : paid > 0m
-                ? "partial"
-                : total <= 0m ? "paid" : "unpaid";
+        var status = total <= 0m && paid <= 0m
+            ? "pending_quote"
+            : remaining <= 0m && payable > 0m
+                ? "paid"
+                : paid > 0m
+                    ? "partial"
+                    : "unpaid";
         return (total, discount, paid, remaining, status);
     }
 
@@ -193,6 +199,7 @@ public class LabService : ILabService
             PaidAmount = o.PaidAmount,
             RemainingAmount = o.RemainingAmount,
             PaymentStatus = o.PaymentStatus,
+            PaymentMethod = o.PaymentMethod,
             CreatedAt = o.CreatedAt,
             UpdatedAt = o.UpdatedAt,
             Items = o.Items
@@ -310,6 +317,9 @@ public class LabService : ILabService
                 IsActive = l.IsActive,
                 OrdersCount = l.Orders.Count,
                 ActiveOrdersCount = l.Orders.Count(o => o.Status != LabOrderStatus.Delivered && o.Status != LabOrderStatus.Cancelled),
+                TotalAmount = l.Orders.Where(o => o.Status != LabOrderStatus.Cancelled).Sum(o => (decimal?)o.TotalAmount) ?? 0m,
+                PaidAmount = l.Orders.Where(o => o.Status != LabOrderStatus.Cancelled).Sum(o => (decimal?)o.PaidAmount) ?? 0m,
+                BalanceDue = l.Orders.Where(o => o.Status != LabOrderStatus.Cancelled).Sum(o => (decimal?)o.RemainingAmount) ?? 0m,
                 CreatedAt = l.CreatedAt
             })
             .ToListAsync(ct);
@@ -454,6 +464,8 @@ public class LabService : ILabService
                     x.Status != LabOrderStatus.Cancelled &&
                     x.Status != LabOrderStatus.Ready &&
                     x.DueDate == todayJalali ? 1 : 0),
+                TotalOrdersAmt = g.Sum(x => x.Status != LabOrderStatus.Cancelled ? (x.TotalAmount - x.DiscountAmount) : 0m),
+                TotalPaidAmt = g.Sum(x => x.Status != LabOrderStatus.Cancelled ? x.PaidAmount : 0m),
                 Unpaid = g.Sum(x => x.Status != LabOrderStatus.Cancelled ? x.RemainingAmount : 0m)
             })
             .FirstOrDefaultAsync(ct);
@@ -582,6 +594,8 @@ public class LabService : ILabService
             OverdueCount = kpi?.Overdue ?? 0,
             DueTodayCount = kpi?.DueToday ?? 0,
             DeliveredCount = kpi?.Delivered ?? 0,
+            TotalOrdersAmount = kpi?.TotalOrdersAmt ?? 0m,
+            TotalPaidAmount = kpi?.TotalPaidAmt ?? 0m,
             TotalUnpaidAmount = kpi?.Unpaid ?? 0m
         };
     }
@@ -653,7 +667,7 @@ public class LabService : ILabService
         var labExists = await _ctx.Laboratories.AnyAsync(l => l.Id == dto.LaboratoryId, ct);
         if (!labExists) throw new InvalidOperationException("لابراتوار انتخاب‌شده یافت نشد.");
 
-        var (total, discount, paid, remaining, payStatus) = ComputeFinancials(dto.Items, dto.DiscountAmount, dto.PaidAmount);
+        var (total, discount, paid, remaining, payStatus) = ComputeFinancials(dto.Items, dto.ManualTotalAmount, dto.DiscountAmount, dto.PaidAmount);
         var orderNumber = await GenerateOrderNumberAsync(orderDate, ct);
         var status = dto.Status ?? LabOrderStatus.Registered;
 
@@ -689,6 +703,7 @@ public class LabService : ILabService
             PaidAmount = paid,
             RemainingAmount = remaining,
             PaymentStatus = payStatus,
+            PaymentMethod = string.IsNullOrWhiteSpace(dto.PaymentMethod) ? null : dto.PaymentMethod.Trim(),
             CreatedByUserId = userId,
             CreatedAt = DateTime.UtcNow,
             Items = dto.Items.Select((item, idx) => BuildItemEntity(item, idx)).ToList()
@@ -722,7 +737,7 @@ public class LabService : ILabService
         if (string.CompareOrdinal(dueDate, orderDate) < 0)
             throw new InvalidOperationException("تاریخ تحویل نمی‌تواند قبل از تاریخ سفارش باشد.");
 
-        var (total, discount, paid, remaining, payStatus) = ComputeFinancials(dto.Items, dto.DiscountAmount, dto.PaidAmount);
+        var (total, discount, paid, remaining, payStatus) = ComputeFinancials(dto.Items, dto.ManualTotalAmount, dto.DiscountAmount, dto.PaidAmount);
 
         entity.PatientFolderId = dto.PatientId;
         entity.DoctorId = dto.DoctorId;
@@ -749,6 +764,7 @@ public class LabService : ILabService
         entity.PaidAmount = paid;
         entity.RemainingAmount = remaining;
         entity.PaymentStatus = payStatus;
+        entity.PaymentMethod = string.IsNullOrWhiteSpace(dto.PaymentMethod) ? null : dto.PaymentMethod.Trim();
         entity.UpdatedAt = DateTime.UtcNow;
 
         if (dto.Status.HasValue && dto.Status.Value != entity.Status)

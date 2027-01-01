@@ -76,6 +76,7 @@ using (var scope = app.Services.CreateScope())
     var ctx = scope.ServiceProvider.GetRequiredService<DentalContext>();
     await ServiceSeedData.SeedAsync(ctx);
     await LabSchemaInitializer.EnsureLabTablesAsync(ctx);
+    await InventorySchemaInitializer.EnsureInventoryTablesAsync(ctx);
 }
 
 // گرم‌کردن غیرمسدودکننده EF Core و connection pool در پس‌زمینه تا اولین لاگین و صفحه‌ی بیماران سریع باشد

@@ -68,6 +68,7 @@ BEGIN
         [PaidAmount] decimal(18,2) NOT NULL CONSTRAINT [DF_LabOrders_Paid] DEFAULT (0),
         [RemainingAmount] decimal(18,2) NOT NULL CONSTRAINT [DF_LabOrders_Remaining] DEFAULT (0),
         [PaymentStatus] nvarchar(20) NOT NULL CONSTRAINT [DF_LabOrders_PaymentStatus] DEFAULT (N'unpaid'),
+        [PaymentMethod] nvarchar(30) NULL,
         [CreatedByUserId] nvarchar(450) NULL,
         [CreatedAt] datetime2 NOT NULL,
         [UpdatedAt] datetime2 NULL,
@@ -83,6 +84,11 @@ BEGIN
     CREATE INDEX [IX_LabOrders_PatientFolderId] ON [dbo].[LabOrders]([PatientFolderId]);
     CREATE INDEX [IX_LabOrders_DoctorId] ON [dbo].[LabOrders]([DoctorId]);
     CREATE INDEX [IX_LabOrders_LaboratoryId] ON [dbo].[LabOrders]([LaboratoryId]);
+END
+
+IF OBJECT_ID(N'dbo.LabOrders', N'U') IS NOT NULL AND COL_LENGTH(N'dbo.LabOrders', N'PaymentMethod') IS NULL
+BEGIN
+    ALTER TABLE [dbo].[LabOrders] ADD [PaymentMethod] nvarchar(30) NULL;
 END
 
 IF OBJECT_ID(N'dbo.LabOrderItems', N'U') IS NULL

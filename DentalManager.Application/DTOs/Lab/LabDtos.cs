@@ -15,6 +15,9 @@ public class LaboratoryDto
     public bool IsActive { get; set; } = true;
     public int OrdersCount { get; set; }
     public int ActiveOrdersCount { get; set; }
+    public decimal TotalAmount { get; set; }
+    public decimal PaidAmount { get; set; }
+    public decimal BalanceDue { get; set; }
     public DateTime CreatedAt { get; set; }
 }
 
@@ -167,6 +170,7 @@ public class LabOrderDto
     public decimal PaidAmount { get; set; }
     public decimal RemainingAmount { get; set; }
     public string PaymentStatus { get; set; } = "unpaid";
+    public string? PaymentMethod { get; set; }
 
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
@@ -202,8 +206,10 @@ public class LabOrderUpsertDto
     public string? Notes { get; set; }
     public string? LabNotes { get; set; }
 
+    public decimal? ManualTotalAmount { get; set; }
     public decimal DiscountAmount { get; set; }
     public decimal PaidAmount { get; set; }
+    public string? PaymentMethod { get; set; }
 
     public List<LabOrderItemUpsertDto> Items { get; set; } = new();
 }
@@ -251,6 +257,8 @@ public class LabOrderListResultDto
     public int OverdueCount { get; set; }
     public int DueTodayCount { get; set; }
     public int DeliveredCount { get; set; }
+    public decimal TotalOrdersAmount { get; set; }
+    public decimal TotalPaidAmount { get; set; }
     public decimal TotalUnpaidAmount { get; set; }
 }
 

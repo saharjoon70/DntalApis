@@ -66,6 +66,17 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
     public virtual DbSet<LabOrder> LabOrders => Set<LabOrder>();
     public virtual DbSet<LabOrderItem> LabOrderItems => Set<LabOrderItem>();
 
+    // ═══ ماژول انبار و تأمین‌کنندگان ═══
+    public virtual DbSet<InventoryCategory> InventoryCategories => Set<InventoryCategory>();
+    public virtual DbSet<InventorySupplier> InventorySuppliers => Set<InventorySupplier>();
+    public virtual DbSet<InventoryItem> InventoryItems => Set<InventoryItem>();
+    public virtual DbSet<InventoryEntry> InventoryEntries => Set<InventoryEntry>();
+    public virtual DbSet<InventoryEntryItem> InventoryEntryItems => Set<InventoryEntryItem>();
+    public virtual DbSet<InventoryEntryPayment> InventoryEntryPayments => Set<InventoryEntryPayment>();
+    public virtual DbSet<InventoryExit> InventoryExits => Set<InventoryExit>();
+    public virtual DbSet<InventoryStocktaking> InventoryStocktakings => Set<InventoryStocktaking>();
+    public virtual DbSet<InventoryStocktakingLine> InventoryStocktakingLines => Set<InventoryStocktakingLine>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -1024,6 +1035,7 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
             entity.Property(e => e.Notes).HasMaxLength(1500);
             entity.Property(e => e.LabNotes).HasMaxLength(1000);
             entity.Property(e => e.PaymentStatus).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.PaymentMethod).HasMaxLength(30);
             entity.Property(e => e.CreatedByUserId).HasMaxLength(450);
 
             entity.Property(e => e.TotalAmount).HasPrecision(18, 2);
@@ -1097,6 +1109,155 @@ public partial class DentalContext : IdentityDbContext<ApplicationUser, Applicat
                   .WithMany(o => o.Items)
                   .HasForeignKey(e => e.LabOrderId)
                   .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ═══ Inventory ═══
+        modelBuilder.Entity<InventoryCategory>(entity =>
+        {
+            entity.ToTable("InventoryCategories");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Key).HasMaxLength(50).IsRequired();
+            entity.Property(e => e.Label).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.Icon).HasMaxLength(80).IsRequired();
+            entity.HasIndex(e => e.Key).IsUnique();
+        });
+
+        modelBuilder.Entity<InventorySupplier>(entity =>
+        {
+            entity.ToTable("InventorySuppliers");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Name).HasMaxLength(160).IsRequired();
+            entity.Property(e => e.Phone).HasMaxLength(40);
+            entity.Property(e => e.Email).HasMaxLength(150);
+            entity.Property(e => e.Address).HasMaxLength(400);
+            entity.Property(e => e.Notes).HasMaxLength(600);
+            entity.Property(e => e.Debt).HasPrecision(18, 2);
+            entity.HasIndex(e => e.Name);
+        });
+
+        modelBuilder.Entity<InventoryItem>(entity =>
+        {
+            entity.ToTable("InventoryItems");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Code).HasMaxLength(40).IsRequired();
+            entity.Property(e => e.Name).HasMaxLength(160).IsRequired();
+            entity.Property(e => e.CategoryKey).HasMaxLength(50).IsRequired();
+            entity.Property(e => e.Unit).HasMaxLength(30).IsRequired();
+            entity.Property(e => e.ExpiryDate).HasMaxLength(20);
+            entity.Property(e => e.Stock).HasPrecision(18, 2);
+            entity.Property(e => e.MinStock).HasPrecision(18, 2);
+            entity.Property(e => e.UnitPrice).HasPrecision(18, 2);
+            entity.HasIndex(e => e.Code).IsUnique();
+            entity.HasIndex(e => e.CategoryKey);
+            entity.HasIndex(e => e.IsActive);
+        });
+
+        modelBuilder.Entity<InventoryEntry>(entity =>
+        {
+            entity.ToTable("InventoryEntries");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.InvoiceNumber).HasMaxLength(60).IsRequired();
+            entity.Property(e => e.SupplierName).HasMaxLength(160).IsRequired();
+            entity.Property(e => e.Date).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.PaymentSummary).HasMaxLength(500);
+            entity.Property(e => e.Description).HasMaxLength(600);
+            entity.Property(e => e.RecordedBy).HasMaxLength(120);
+            entity.Property(e => e.RecordedByUserId).HasMaxLength(450);
+            entity.Property(e => e.TotalAmount).HasPrecision(18, 2);
+            entity.Property(e => e.PaidAmount).HasPrecision(18, 2);
+            entity.Property(e => e.CreditAmount).HasPrecision(18, 2);
+            entity.HasIndex(e => e.Date);
+            entity.HasIndex(e => e.SupplierId);
+            entity.HasOne(e => e.Supplier)
+                  .WithMany(s => s.Entries)
+                  .HasForeignKey(e => e.SupplierId)
+                  .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<InventoryEntryItem>(entity =>
+        {
+            entity.ToTable("InventoryEntryItems");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.ItemName).HasMaxLength(160).IsRequired();
+            entity.Property(e => e.ExpiryDate).HasMaxLength(20);
+            entity.Property(e => e.Quantity).HasPrecision(18, 2);
+            entity.Property(e => e.UnitPrice).HasPrecision(18, 2);
+            entity.Property(e => e.TotalPrice).HasPrecision(18, 2);
+            entity.HasOne(e => e.Entry)
+                  .WithMany(x => x.Items)
+                  .HasForeignKey(e => e.EntryId)
+                  .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.InventoryItem)
+                  .WithMany(i => i.EntryItems)
+                  .HasForeignKey(e => e.InventoryItemId)
+                  .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<InventoryEntryPayment>(entity =>
+        {
+            entity.ToTable("InventoryEntryPayments");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Method).HasMaxLength(30).IsRequired();
+            entity.Property(e => e.Amount).HasPrecision(18, 2);
+            entity.HasOne(e => e.Entry)
+                  .WithMany(x => x.Payments)
+                  .HasForeignKey(e => e.EntryId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<InventoryExit>(entity =>
+        {
+            entity.ToTable("InventoryExits");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.ItemName).HasMaxLength(160).IsRequired();
+            entity.Property(e => e.Date).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.Type).HasMaxLength(30).IsRequired();
+            entity.Property(e => e.PatientName).HasMaxLength(160);
+            entity.Property(e => e.Description).HasMaxLength(600);
+            entity.Property(e => e.RecordedBy).HasMaxLength(120);
+            entity.Property(e => e.RecordedByUserId).HasMaxLength(450);
+            entity.Property(e => e.Quantity).HasPrecision(18, 2);
+            entity.HasIndex(e => e.Date);
+            entity.HasIndex(e => e.InventoryItemId);
+            entity.HasIndex(e => e.Type);
+            entity.HasOne(e => e.InventoryItem)
+                  .WithMany(i => i.Exits)
+                  .HasForeignKey(e => e.InventoryItemId)
+                  .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(e => e.PatientFolder)
+                  .WithMany()
+                  .HasForeignKey(e => e.PatientFolderId)
+                  .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<InventoryStocktaking>(entity =>
+        {
+            entity.ToTable("InventoryStocktakings");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Date).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.Responsible).HasMaxLength(120).IsRequired();
+            entity.Property(e => e.Status).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.Notes).HasMaxLength(600);
+            entity.Property(e => e.RecordedByUserId).HasMaxLength(450);
+            entity.HasIndex(e => e.Date);
+        });
+
+        modelBuilder.Entity<InventoryStocktakingLine>(entity =>
+        {
+            entity.ToTable("InventoryStocktakingLines");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.ItemName).HasMaxLength(160).IsRequired();
+            entity.Property(e => e.SystemStock).HasPrecision(18, 2);
+            entity.Property(e => e.ActualStock).HasPrecision(18, 2);
+            entity.Property(e => e.Difference).HasPrecision(18, 2);
+            entity.HasOne(e => e.Stocktaking)
+                  .WithMany(s => s.Lines)
+                  .HasForeignKey(e => e.StocktakingId)
+                  .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.InventoryItem)
+                  .WithMany(i => i.StocktakingLines)
+                  .HasForeignKey(e => e.InventoryItemId)
+                  .OnDelete(DeleteBehavior.Restrict);
         });
         OnModelCreatingPartial(modelBuilder);
     }
